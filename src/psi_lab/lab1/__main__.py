@@ -15,6 +15,7 @@ from psi_lab.lab1.convolucion import (
     convolucion_fft,
 )
 from psi_lab.lab1.dft import dft, espectro
+from psi_lab.lab1.experimentos_fir import experimento_tarea4_fir
 from psi_lab.lab1.muestreo import frecuencia_alias, muestrear
 
 
@@ -253,6 +254,7 @@ def main(argv=None):
     experimento_tarea1_aliasing(dir_salida)
     experimento_tarea2_dft(dir_salida)
     experimento_tarea3_convolucion(dir_salida)
+    experimento_tarea4_fir(dir_salida)
 
     print("Resultados guardados en", dir_salida)
     return 0

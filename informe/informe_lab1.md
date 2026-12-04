@@ -148,7 +148,70 @@ Para una señal fija de largo $N_x = 4096$ y filtros de largo creciente $N_h \in
 
 ---
 
-## 5. Conclusiones
+## 5. Parte Común 4 · Filtros FIR por ventana (sección provisional)
+
+### 5.1 Diseño y compensación de retardo
+
+Sea $L$ el número de coeficientes y $M=(L-1)/2$ el centro del filtro. Con la convención
+$\operatorname{sinc}(u)=\sin(\pi u)/(\pi u)$ y $r=2f_c/f_s$, se calcula un prototipo ideal
+$h_i[n]=r\operatorname{sinc}(r(n-M))$, con $n=0,\ldots,L-1$. La ventana simétrica $w[n]$
+trunca y pondera ese prototipo. El pasabajos de ganancia unitaria en DC queda dado por
+
+$$h_{\mathrm{PB}}[n]=\frac{h_i[n]w[n]}{\sum_{k=0}^{L-1}h_i[k]w[k]}.$$
+
+Con la misma ventana y longitud, las demás respuestas se construyen como
+
+$$\begin{aligned}
+h_{\mathrm{PA}}[n] &= \delta[n-M]-h_{\mathrm{PB},f_c}[n],\\
+h_{\mathrm{PBa}}[n] &= h_{\mathrm{PB},f_2}[n]-h_{\mathrm{PB},f_1}[n],\\
+h_{\mathrm{RBa}}[n] &= \delta[n-M]-h_{\mathrm{PBa}}[n].
+\end{aligned}$$
+
+En los complementos, $M$ debe ser entero para situar $\delta[n-M]$ en una muestra. Además,
+un FIR simétrico de longitud par tiene un cero en Nyquist, incompatible con la banda de paso
+de los complementos. Los diseños pasabajos y pasabanda admiten longitudes pares. Para aplicar
+un FIR simétrico impar, se calcula la convolución lineal completa $y_{\mathrm{full}}=x*h$ y se
+devuelve $y[n]=y_{\mathrm{full}}[n+M]$ para $0\leq n<\operatorname{len}(x)$. Así se cancela el
+retardo entero del FIR. Con longitud par el retardo es semientero y un recorte en muestras
+enteras no lo compensa. En los bordes se usa extensión de la señal con ceros.
+
+### 5.2 Caracterización de magnitud
+
+Se evalúa la DTFT compleja $H(f)=\sum_{n=0}^{L-1}h[n]\exp(-j2\pi fn/f_s)$ con el esquema de
+Horner sobre 4096 puntos uniformes de 0 a $f_s/2$. Para $f_s=1000$ Hz y $f_c=100$ Hz se cruzan
+las longitudes 21, 51, 101 y 201 con las ventanas rectangular, Hamming y Hann. La magnitud se
+expresa como $20\log_{10}|H(f)|$ respecto de la unidad.
+
+El ancho de transición se toma entre el último cruce descendente de −1 dB a una frecuencia
+menor o igual que $f_c$ y el primer cruce descendente de −20 dB a una frecuencia mayor o igual
+que $f_c$. Se interpolan los cruces linealmente en dB. Si falta alguno, la celda de ancho en el
+CSV queda vacía. Se mide el peor rechazo en una banda común alejada del corte, de 200 a 500 Hz,
+como $-\max_{f\in[200,500]}20\log_{10}|H(f)|$ en la grilla. Así se comparan todas las
+configuraciones sobre el mismo intervalo.
+
+![Figura 8. Respuesta de los pasabajos según longitud y ventana](../out/lab1/fig8_respuestas_fir.png)
+
+El comando genera las doce filas en [tabla_filtros_fir.csv](../out/lab1/tabla_filtros_fir.csv).
+Aumentar la longitud estrecha la transición con cualquiera de las tres ventanas. Para las
+longitudes evaluadas, la rectangular produce la transición más angosta y el menor rechazo
+en la banda medida. El orden entre Hann y Hamming en esa banda depende de la longitud.
+
+### 5.3 Chirp lineal
+
+Para $T=2$ s se construye $x(t)=\cos(2\pi\,(500/T)\,t^2/2)$, cuya frecuencia instantánea
+es $f(t)=(500/T)t$. Se aplica el pasabajos Hamming de 101 coeficientes con corte a 100 Hz.
+El chirp cruza el corte nominal a los 0,40 s. La franja naranja traslada los cruces de −1 y
+−20 dB de la DTFT al eje temporal mediante $t=f/(500/T)$, como referencia para interpretar
+el cambio de amplitud. Las franjas grises indican las primeras y últimas 50 muestras afectadas
+por la extensión con ceros. La salida ya está alineada por compensación del retardo de 50 muestras.
+En esta configuración, los dos cruces ocurren a 91,26 y 109,13 Hz, que corresponden a
+0,365 y 0,437 s en el chirp.
+
+![Figura 9. Chirp original y filtrado con un detalle alrededor del corte](../out/lab1/fig9_chirp_filtrado_fir.png)
+
+---
+
+## 6. Conclusiones
 
 1. El muestreo periódico impone una ambigüedad fundamental fuera de la banda de Nyquist $[0, f_s/2]$: toda frecuencia superior se pliega según $r = |f| \bmod f_s$ y $\min(r, f_s - r)$, haciendo que señales continuas distintas compartan exactamente la misma secuencia discreta.
 2. La resolución espectral física para separar dos componentes cercanas está gobernada exclusivamente por el inverso del tiempo de observación ($\Delta f = 1/T$). El relleno con ceros (`nfft > N`) actúa como un interpolador trigonométrico sobre la DTFT sin estrechar el lóbulo principal, mientras que las ventanas suaves como Hann sacrifican ancho del lóbulo principal a cambio de atenuar drásticamente los lóbulos laterales ($-18\text{ dB/octava}$), haciendo visible un tono débil ($-60\text{ dB}$) que la ventana rectangular oculta bajo su fuga espectral.
