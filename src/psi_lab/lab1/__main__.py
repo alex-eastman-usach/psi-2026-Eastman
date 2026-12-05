@@ -3,18 +3,18 @@
 
 import argparse
 import csv
-import time
 from pathlib import Path
 
 import numpy as np
 from matplotlib.figure import Figure
 
+from psi_lab.lab1._benchmarks import mediana_tiempo, medir_transformadas
 from psi_lab.lab1.convolucion import (
     convolucion_circular_fft,
     convolucion_directa,
     convolucion_fft,
 )
-from psi_lab.lab1.dft import dft, espectro
+from psi_lab.lab1.dft import espectro
 from psi_lab.lab1.experimentos_fir import experimento_tarea4_fir
 from psi_lab.lab1.muestreo import frecuencia_alias, muestrear
 
@@ -91,16 +91,14 @@ def experimento_tarea2_dft(dir_salida):
 
     for n in tamanos_n:
         x = rng.normal(size=n)
+        td, tf = medir_transformadas(x)
+        tiempos_dft.append(td)
+        tiempos_fft.append(tf)
 
-        t0 = time.perf_counter()
-        dft(x)
-        tiempos_dft.append(time.perf_counter() - t0)
-
-        # La FFT es muy rapida, promediamos 20 corridas para medir bien el tiempo
-        t0 = time.perf_counter()
-        for _ in range(20):
-            np.fft.fft(x)
-        tiempos_fft.append((time.perf_counter() - t0) / 20)
+    with (dir_salida / "tabla_tiempos_dft.csv").open("w", newline="", encoding="utf-8") as archivo:
+        writer = csv.writer(archivo)
+        writer.writerow(["n", "dft_mediana_s", "fft_numpy_mediana_s"])
+        writer.writerows(zip(tamanos_n, tiempos_dft, tiempos_fft))
 
     # Calculamos la pendiente en escala log-log con un ajuste lineal simple
     pendiente_dft, _ = np.polyfit(np.log10(tamanos_n[3:]), np.log10(tiempos_dft[3:]), 1)
@@ -179,7 +177,7 @@ def experimento_tarea2_dft(dir_salida):
     ax_f.plot(f_hann, db_hann, label="Ventana Hann", lw=1.2)
     ax_f.set_xlim(20, 120)
     ax_f.set_ylim(-110, 5)
-    ax_f.set(xlabel="f [Hz]", ylabel="Magnitud [dB]", title="Fuga espectral: Rectangular vs Hann")
+    ax_f.set(xlabel="f [Hz]", ylabel="Amplitud [dB re 1]", title="Fuga: rectangular vs Hann")
     ax_f.grid(True)
     ax_f.legend()
     fig_fuga.tight_layout()
@@ -199,8 +197,9 @@ def experimento_tarea3_convolucion(dir_salida):
     fig_c = Figure(figsize=(8, 5))
     ax_c = fig_c.subplots(1, 1)
     ax_c.plot(y_lineal, "o-", ms=3, label="Convolucion lineal (con relleno de ceros)")
-    ax_c.plot(y_circ, "r--", label="Convolucion circular (sin relleno de ceros)")
-    ax_c.set(xlabel="Muestra n", ylabel="y[n]", title="Convolucion lineal vs circular (sin zero-padding)")
+    ax_c.plot(y_circ, "r--", label=f"Convolución circular (período {y_circ.size})")
+    ax_c.axvspan(0, y_lineal.size - y_circ.size - 1, color="0.8", alpha=0.35)
+    ax_c.set(xlabel="Muestra n", ylabel="y[n]", title="Convolución lineal y circular")
     ax_c.grid(True)
     ax_c.legend()
     fig_c.tight_layout()
@@ -217,17 +216,19 @@ def experimento_tarea3_convolucion(dir_salida):
     for largo in largos_h:
         h_filtro = rng.normal(size=largo)
 
-        t0 = time.perf_counter()
-        convolucion_directa(x_larga, h_filtro)
-        td = time.perf_counter() - t0
+        td = mediana_tiempo(convolucion_directa, x_larga, h_filtro)
         t_directa.append(td)
 
-        t0 = time.perf_counter()
-        convolucion_fft(x_larga, h_filtro)
-        tf = time.perf_counter() - t0
+        tf = mediana_tiempo(convolucion_fft, x_larga, h_filtro)
         t_fft.append(tf)
 
         print(f"Largo h = {largo} -> Directa: {td * 1000:.2f} ms | FFT: {tf * 1000:.2f} ms")
+
+    ruta_csv = dir_salida / "tabla_tiempos_convolucion.csv"
+    with ruta_csv.open("w", newline="", encoding="utf-8") as archivo:
+        writer = csv.writer(archivo)
+        writer.writerow(["n_x", "n_h", "directa_mediana_s", "fft_propia_mediana_s"])
+        writer.writerows((x_larga.size, h, td, tf) for h, td, tf in zip(largos_h, t_directa, t_fft))
 
     fig_tc = Figure(figsize=(8, 5))
     ax_tc = fig_tc.subplots(1, 1)

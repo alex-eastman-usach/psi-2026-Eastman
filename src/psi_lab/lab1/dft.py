@@ -1,49 +1,50 @@
 """Transformada Discreta de Fourier (DFT/IDFT) por definicion y analisis espectral."""
 
+from numbers import Integral
+
 import numpy as np
+
+from psi_lab.lab1.muestreo import _validar_fs
 
 
 def dft(x):
     """DFT por definicion, O(N^2): X[k] = sum_n x[n] exp(-2j pi k n / N)."""
-    # Convertimos la entrada a arreglo complejo para admitir tanto señales
-    # reales como complejas sin perdida de precision en el producto matricial.
-    x_arr = np.asarray(x, dtype=complex)
-    n_total = x_arr.size
-    if n_total == 0:
-        return np.array([], dtype=complex)
-
-    # En lugar de usar dos ciclos for anidados en Python construimos la matriz de
-    # Fourier W de tamaño N x N mediante el producto exterior de los indices
-    # k (columna) y n (fila). Esto ejecuta exactamente las N^2 exponenciales
-    # y N^2 multiplicaciones de la definicion teorica O(N^2), sin usar ninguna
-    # descomposicion tipo mariposa (Cooley-Tukey).
-    n = np.arange(n_total, dtype=float)
-    k = n.reshape((n_total, 1))
-    w_mat = np.exp(-2j * np.pi * k * n / n_total)
-
-    return w_mat @ x_arr
+    return _transformada_por_definicion(x, inversa=False)
 
 
 def idft(X):
     """DFT inversa por definicion."""
-    # Por definicion: x[n] = (1/N) * sum_{k=0}^{N-1} X[k] exp(+2j pi k n / N).
-    # El nucleo solo cambia el signo del exponente respecto a la DFT directa
-    # y añade el factor de escala 1/N para conservar la energia/amplitud.
-    x_freq = np.asarray(X, dtype=complex)
-    n_total = x_freq.size
+    return _transformada_por_definicion(X, inversa=True)
+
+
+def _transformada_por_definicion(valores, inversa):
+    valores = np.asarray(valores, dtype=complex)
+    if valores.ndim != 1:
+        raise ValueError("La transformada requiere un arreglo unidimensional.")
+    n_total = valores.size
     if n_total == 0:
         return np.array([], dtype=complex)
 
-    k = np.arange(n_total, dtype=float)
-    n = k.reshape((n_total, 1))
-    w_inv = np.exp(2j * np.pi * n * k / n_total)
-
-    return (w_inv @ x_freq) / n_total
+    indices = np.arange(n_total, dtype=float)
+    signo = 2j if inversa else -2j
+    fase = (signo * np.pi / n_total) * indices
+    salida = np.empty(n_total, dtype=complex)
+    # Evalúa las mismas sumas O(N²) por bloques de filas para acotar la memoria.
+    filas_por_bloque = max(1, 2**20 // n_total)
+    for inicio in range(0, n_total, filas_por_bloque):
+        fin = min(inicio + filas_por_bloque, n_total)
+        matriz = np.exp(fase[inicio:fin, None] * indices)
+        salida[inicio:fin] = matriz @ valores
+    if inversa:
+        salida /= n_total
+    return salida
 
 
 def _obtener_ventana(n, nombre):
     """Genera los coeficientes de la ventana temporal de largo n a mano."""
-    nombre_limpio = nombre.lower().strip()
+    if not isinstance(nombre, str) or nombre.strip().lower() not in ("rect", "hann", "hamming"):
+        raise ValueError("ventana debe ser 'rect', 'hann' o 'hamming'.")
+    nombre_limpio = nombre.strip().lower()
     if n <= 1:
         return np.ones(n, dtype=float)
 
@@ -60,65 +61,39 @@ def _obtener_ventana(n, nombre):
         # Ventana de Hann: llega suavemente a cero en los bordes, reduciendo
         # los lobulos laterales
         return 0.5 - 0.5 * np.cos(fase)
-    if nombre_limpio == "hamming":
-        # Ventana de Hamming: optimiza los coeficientes para cancelar el primer lobulo lateral
-        return 0.54 - 0.46 * np.cos(fase)
-
-    raise ValueError(
-        f"Ventana '{nombre}' no soportada. Use 'rect', 'hann' o 'hamming'."
-    )
+    return 0.54 - 0.46 * np.cos(fase)
 
 
 def espectro(x, fs, ventana="rect", nfft=None):
-    """Espectro de amplitud de un lado. ventana en {"rect", "hann", "hamming"};
-    nfft > len(x) rellena con ceros. Retorna (freqs, amp).
-    """
-    # Esta funcion es como la  `espectro(x, fs)` de la Actividad 1. Se calculaba el espectro unilateral con
-    # `np.fft.rfft(x)` y ventana rectangular implicita; aqui mantenemos exactamente
-    # la misma logica de normalizacion (`/ n`) y duplicacion del espectro unilateral
-    # (`amp[1 : (m_fft + 1) // 2] *= 2`) pero:
-    # Reemplazamos `np.fft.rfft` por nuestra propia `dft(x)` hecha a mano.
-    # Agregamos multiplicacion previa por ventana ("rect", "hann", "hamming").
-    # Agregamos soporte para relleno con ceros (`nfft > len(x)`).
-    x_arr = np.asarray(x, dtype=float)
-    n_senal = x_arr.size
-    if n_senal == 0:
-        return np.array([], dtype=float), np.array([], dtype=float)
+    """Espectro unilateral de amplitud de una señal real, calibrado por sum(w)."""
+    fs = _validar_fs(fs)
+    x = np.asarray(x)
+    if x.ndim != 1 or np.iscomplexobj(x):
+        raise ValueError("x debe ser un arreglo real unidimensional.")
+    x = x.astype(float)
+    if not np.all(np.isfinite(x)):
+        raise ValueError("x debe contener muestras finitas.")
 
-    # 1. Enventanado en el dominio del tiempo antes del relleno con ceros
-    # la ventana debe aplicarse sobre las N muestras reales de la señal
-    # si se aplicara despues del zero-padding, la discontinuidad en el borde
-    # de los datos reales permaneceria intacta.
-    w = _obtener_ventana(n_senal, ventana)
-    x_vent = x_arr * w
-
-    # 2. Relleno con ceros (zero-padding) si se especifica nfft > len(x):
-    # agregar ceros al final interpola el espectro en una grilla mas densa de
-    # frecuencias (paso fs / nfft), mejorando la visualizacion de la envolvente
-    # (DTFT) aunque la resolucion fisica sigue limitada por la duracion T = N / fs.
     if nfft is None:
-        m_fft = n_senal
-        x_proc = x_vent
+        m_fft = x.size
     else:
+        if isinstance(nfft, bool) or not isinstance(nfft, Integral) or nfft <= 0:
+            raise ValueError("nfft debe ser un entero positivo.")
         m_fft = int(nfft)
-        if m_fft > n_senal:
-            x_proc = np.pad(x_vent, (0, m_fft - n_senal), mode="constant")
-        else:
-            x_proc = x_vent[:m_fft]
-            n_senal = m_fft
+        if m_fft < x.size:
+            raise ValueError("nfft debe ser mayor o igual que len(x).")
 
-    # 3. Calculo de la DFT
-    x_freq = dft(x_proc)
+    w = _obtener_ventana(x.size, ventana)
+    if x.size == 0:
+        return np.array([], dtype=float), np.array([], dtype=float)
+    suma_ventana = w.sum()
+    if suma_ventana == 0:
+        raise ValueError("La ventana tiene ganancia coherente nula para este largo.")
 
-    # 4. Dado que x es real, |X[M - k]| = |X[k]|. Nos quedamos con la primera mitad
-    # (de 0 a M//2) y duplicamos todo salvo DC (indice 0) y Nyquist (si m_fft es par) para sumar
-    # la energia de las frecuencias negativas sobre las positivas.
+    x_proc = np.pad(x * w, (0, m_fft - x.size))
     n_un_lado = m_fft // 2 + 1
-    freqs = np.arange(n_un_lado, dtype=float) * (float(fs) / m_fft)
-
-    # Normalizamos por n_senal (cantidad de muestras efectivas de la señal)
-    # para que el relleno con ceros no atenue artificialmente la amplitud de los picos.
-    amp = np.abs(x_freq[:n_un_lado]) / n_senal
+    freqs = np.arange(n_un_lado, dtype=float) * (fs / m_fft)
+    amp = np.abs(dft(x_proc)[:n_un_lado]) / suma_ventana
+    # Duplica la amplitud de pares conjugados. DC y el Nyquist par no tienen par.
     amp[1 : (m_fft + 1) // 2] *= 2.0
-
     return freqs, amp
