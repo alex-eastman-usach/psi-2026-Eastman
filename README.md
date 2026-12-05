@@ -39,12 +39,12 @@ ruff check .
 
 ### Comandos de consola disponibles
 
-- **Experimentos de la parte común (`psi-lab1`)**. Ejecuta muestreo y aliasing, DFT y fuga espectral, convolución y filtros FIR. Guarda las figuras y tablas generadas en `out/lab1/`.
+- **Experimentos del laboratorio (`psi-lab1`)**. Ejecuta la parte común y el caso de audio con señales sintéticas. Guarda las figuras y tablas en `out/lab1/`.
   ```powershell
   psi-lab1 -o out/lab1
   ```
 
-El comando genera las figuras 1 a 9 y cuatro tablas en la carpeta de salida:
+La parte común genera las figuras 1 a 9 y cuatro tablas en la carpeta de salida.
 
 - `tabla_aliasing.csv` registra frecuencias teóricas y medidas en Hz.
 - `tabla_tiempos_dft.csv` registra tamaño de la señal y medianas en segundos.
@@ -183,3 +183,71 @@ lineal en dB. Si falta un cruce, el ancho queda vacío. La atenuación de rechaz
 negativo del máximo de la respuesta en la banda fija de 200 a 500 Hz.
 
 Consulta el [mínimo de la Actividad 1](informe/Checklist_ACT1.md) para los requisitos de entrega del repositorio.
+
+## 4. Caso aplicado B · Mini-Shazam con audio sintético
+
+El mismo comando genera las figuras 10 a 14 y las tablas `tabla_audio_aliasing.csv`,
+`tabla_audio_fir.csv`, `tabla_audio_stft.csv` y `tabla_audio_reconocimiento.csv`. Los
+experimentos usan un catálogo sintético generado en memoria y funcionan sin acceso a la red.
+
+Las interfaces siguientes están disponibles desde `psi_lab.lab1`. El audio mono es un
+arreglo 1D y el multicanal se expresa como `(muestras, canales)`. Las muestras deben
+ser reales y finitas. Los flotantes conservan su escala. El PCM entero con signo se
+divide por el semirrango del tipo y el PCM sin signo se centra en su punto medio antes
+de dividir. Por ejemplo, el PCM de 16 bits con signo se divide por 32768.
+
+| Función | Argumentos y resultado |
+| --- | --- |
+| `convertir_mono(x)` | Acepta audio mono o multicanal. Devuelve muestras 1D en `float64`, promediadas por canal cuando corresponde. |
+| `remuestrear_audio(x, fs_origen, fs_destino=11025)` | Acepta audio mono y tasas enteras positivas en Hz. Devuelve `ceil(len(x) * fs_destino / fs_origen)` muestras en `float64`, con el mismo origen temporal. |
+| `preprocesar_audio(x, fs_origen, fs_destino=11025)` | Convierte a mono y aplica el remuestreo. Acepta las mismas formas que `convertir_mono`. |
+| `stft(x, fs, n_fft=2048, salto=512, ventana="hann")` | Acepta audio mono, `fs` positiva en Hz y tamaños positivos enteros en muestras. Admite Hann, Hamming y rectangular. Devuelve `(t, f, Z)` con centros en segundos, bins en Hz y FFT compleja en `Z[bin, trama]`. |
+| `detectar_picos(Z, radio_t=2, radio_f=4, umbral_db=-35)` | Devuelve pares enteros `(trama, bin)` ordenados. Los radios se expresan en tramas y bins. El umbral en dB es relativo al máximo de magnitud. |
+| `generar_huellas(picos, dt_min=1, dt_max=20, df_max=160, fan_out=8)` | Devuelve `((f1, f2, dt), t_ancla)`. Las diferencias temporales se expresan en tramas y las frecuenciales en bins. |
+| `extraer_huella(x, fs)` | Ejecuta preprocesamiento, STFT y extracción de huella. Devuelve una lista vacía si el audio procesado tiene menos de una trama completa. |
+| `construir_indice(catalogo)` | Recibe `{id: (audio, fs)}`, con identificadores de texto. Devuelve `{hash: {(id, trama_ancla)}}`. |
+| `votar_desfases(huella, indice)` | Devuelve `{(id, desfase_tramas): votos}`. Cada trama ancla de consulta aporta como máximo un voto por pareja de canción y desfase. |
+| `reconocer(x, fs, indice)` | Devuelve un `Reconocimiento(cancion, inicio_s, desfase_tramas, votos)` o `None` si faltan coincidencias o hay empate entre canciones. |
+
+Al reducir a 11025 Hz se aplica el FIR Hamming propio de corte 4800 Hz y largo impar
+`ceil(4 * fs_origen / (5512.5 - 4800)) | 1`. El margen hasta Nyquist permite la
+transición. Se compensa el retardo y se extiende con ceros en los bordes. Con una
+reducción entera se toma una muestra cada factor. Para 48000 Hz se usa la relación
+147/640 mediante `scipy.signal.resample_poly` después del FIR propio. Esa operación
+auxiliar añade su filtro Kaiser por defecto para el cambio de tasa. Con tasa
+idéntica se devuelve la señal mono tal como está.
+
+La STFT utiliza `np.fft.rfft` por trama y devuelve los coeficientes complejos con la
+escala de esa transformada. La magnitud es `abs(Z)` y la vista en dB aplica
+`20*log10(magnitud/referencia)`. La referencia de las figuras es el máximo de
+cada panel. El centro de la trama `m` se ubica en `(m*salto + n_fft/2)/fs`.
+Una señal corta no vacía se rellena a la derecha hasta completar una trama. Si ya
+hay una trama completa, se descarta la cola incompleta. Con audio vacío, el eje
+temporal y las columnas están vacíos. Las dimensiones, las tasas y las ventanas
+inválidas se rechazan.
+
+La constelación usa máximos locales con SciPy. En una meseta de máximos conectados
+elige la trama menor y luego el bin menor. Admite hasta seis picos por trama, con
+preferencia por amplitud y luego por bin. Un hash vincula un ancla con hasta ocho
+picos posteriores, elegidos por trama y luego por bin dentro de la zona objetivo.
+Las frecuencias y distancias se codifican con enteros. Para comparar las tramas del
+catálogo y la consulta se usan los mismos parámetros de preprocesamiento y STFT.
+Se consideran desfases no negativos y se exigen tres tramas ancla distintas.
+Si una canción gana en varios desfases empatados se conserva el menor. La
+puntuación es un conteo de evidencia alineada.
+
+Ejemplo de consulta con el catálogo generado por `datos.py`
+
+```python
+from psi_lab.lab1 import construir_indice, reconocer
+from psi_lab.lab1.datos import extraer_fragmento, generar_catalogo_sintetico
+
+catalogo = generar_catalogo_sintetico(semilla=2026)
+indice = construir_indice(catalogo)
+audio, fs = catalogo["sintetica_2"]
+fragmento, inicio_real = extraer_fragmento(audio, fs, inicio_s=2.646, duracion_s=3.5)
+prediccion = reconocer(fragmento, fs, indice)
+```
+
+Los resultados corresponden a desarrollo y pruebas con audio sintético. La
+evaluación B6 con música real y la selección final de parámetros están pendientes.

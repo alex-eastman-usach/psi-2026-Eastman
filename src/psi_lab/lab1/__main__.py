@@ -15,6 +15,7 @@ from psi_lab.lab1.convolucion import (
     convolucion_fft,
 )
 from psi_lab.lab1.dft import espectro
+from psi_lab.lab1.experimentos_audio import experimentos_audio
 from psi_lab.lab1.experimentos_fir import experimento_tarea4_fir
 from psi_lab.lab1.muestreo import frecuencia_alias, muestrear
 
@@ -244,7 +245,7 @@ def experimento_tarea3_convolucion(dir_salida):
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="psi-lab1",
-        description="Genera las figuras y tablas de la Parte Comun del Laboratorio 1.",
+        description="Genera los resultados de la parte común y el caso sintético de audio.",
     )
     parser.add_argument("-o", "--salida", default="out/lab1", help="Carpeta de salida")
     args = parser.parse_args(argv)
@@ -256,6 +257,7 @@ def main(argv=None):
     experimento_tarea2_dft(dir_salida)
     experimento_tarea3_convolucion(dir_salida)
     experimento_tarea4_fir(dir_salida)
+    experimentos_audio(dir_salida)
 
     print("Resultados guardados en", dir_salida)
     return 0
