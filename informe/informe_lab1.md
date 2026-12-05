@@ -206,7 +206,141 @@ En esta configuración, los dos cruces ocurren a 91,26 y 109,13 Hz, que correspo
 
 ---
 
-## 6. Conclusiones
+## 6. Caso B · Mini-Shazam con señales sintéticas (provisional)
+
+### 6.1 Preprocesamiento y antialiasing (B1)
+
+Para audio multicanal se promedian los $C$ canales en cada muestra,
+$x[n]=C^{-1}\sum_c x_c[n]$. El PCM entero se convierte a punto flotante con el
+semirrango de su tipo como divisor. Para PCM sin signo se resta antes ese
+semirrango. El reconocedor usa una tasa común de 11025 Hz y Nyquist de 5512,5 Hz.
+
+Antes de reducir la tasa, se usa el pasabajos FIR de la parte común con Hamming,
+corte $f_c=4800$ Hz y margen de 712,5 Hz hasta Nyquist de destino. El número de
+coeficientes se toma como el entero impar obtenido al redondear hacia arriba
+$4f_{s,\mathrm{origen}}/712{,}5$ y, si resulta par, sumar uno. Así se obtienen
+125, 249 y 271 coeficientes para 22050, 44100 y 48000 Hz. Por convención
+experimental se mide la banda útil hasta 4300 Hz, el margen de transición entre
+4300 y 5512,5 Hz y el rechazo desde Nyquist de destino. La DTFT muestreada
+verifica una desviación máxima menor de 0,018 dB en la banda útil y una
+atenuación mínima de 58,1 dB en rechazo para las tres tasas.
+
+El FIR simétrico se aplica mediante la convolución de la parte común y se
+compensa su retardo de $(L-1)/2$ muestras por recorte central. La extensión con
+ceros afecta solo los extremos de la convolución centrada. Para tasas
+22050 y 44100 Hz se toma una muestra de cada 2 y 4 respectivamente. Para
+48000 Hz se usa el remuestreo racional $147/640$ con el filtro Kaiser auxiliar
+por defecto de scipy.signal.resample_poly después del FIR propio. Con una
+entrada ya a 11025 Hz se conserva la señal mono. Una entrada de $N$ muestras
+produce $\lceil N f_{s,\mathrm{destino}}/f_{s,\mathrm{origen}}\rceil$ muestras y
+la diferencia de duración nominal queda por debajo de una muestra de salida.
+
+Se generan dos cosenos de amplitud unitaria a 1000 y 7000 Hz, muestreados a
+44100 Hz. El plegado calculado para 7000 Hz al diezmar es 4025 Hz. El espectro
+de la Figura 10 se mide en el segundo central y usa una ventana rectangular.
+Los tonos ocupan bins enteros en la ventana de observación. El FIR conserva
+una amplitud de 0,99966 para 1000 Hz y reduce la componente plegada a 0,0002163,
+una atenuación de 73,30 dB frente al diezmado directo.
+
+![Figura 10. Diezmado con y sin filtro antialiasing](../out/lab1/fig10_audio_aliasing.png)
+
+[Mediciones de aliasing](../out/lab1/tabla_audio_aliasing.csv) ·
+[Respuesta del FIR de audio](../out/lab1/tabla_audio_fir.csv)
+
+### 6.2 STFT y elección inicial de parámetros (B2)
+
+Se forma la matriz compleja unilateral evaluando la FFT real de NumPy por trama
+
+$$ Z[k,m]=\sum_{n=0}^{N-1}x[mH+n]w[n]e^{-2\pi i kn/N}. $$
+
+La fila $k$ corresponde a $k f_s/N$ Hz y la columna $m$ al centro
+$(mH+N/2)/f_s$ s. La magnitud se obtiene tomando el módulo de $Z$ y en las
+figuras se muestra $20\log_{10}(|Z|/\max|Z|)$ con referencia por panel.
+Se usa Hann simétrica y la escala propia de la FFT. El preprocesamiento y el
+catálogo comparten la misma convención. Una señal corta no vacía se rellena hasta
+una trama para visualizarla. Las colas incompletas se descartan si hay tramas
+completas.
+
+Para $N=2048$, $H=512$ y $f_s=11025$ Hz, el salto en frecuencia es 5,38 Hz,
+la duración de trama 185,76 ms, el salto temporal 46,44 ms y el solapamiento
+75 %. En la señal de prueba, el tramo central con tonos de 440 y 455 Hz
+muestra un máximo con 1024 muestras y dos con 2048. Con 4096 sus picos se
+ubican más cerca de las frecuencias generadas, aunque la duración de la
+trama y el salto se duplican frente a 2048. La capacidad de separar
+componentes también depende del ancho del lóbulo principal de la ventana,
+de la duración observada y de los tonos presentes. Se elige 2048/512 como
+punto de partida para el catálogo de desarrollo.
+
+![Figura 11. Espectrogramas con tres tamaños de trama](../out/lab1/fig11_audio_stft.png)
+
+[Resoluciones y máximos medidos](../out/lab1/tabla_audio_stft.csv)
+
+### 6.3 Constelación y huella (B3 y B4)
+
+Se buscan máximos de $|Z|$ con una vecindad de radio 2 tramas y 4 bins,
+aproximadamente ±92,88 ms y ±21,53 Hz. Un máximo debe alcanzar el umbral
+relativo de −35 dB. Esto limita la
+fuga y máximos débiles en el catálogo sintético. Una meseta conectada
+conserva la menor trama y luego el menor bin. Se conservan hasta seis
+picos por trama dando preferencia a los de mayor magnitud. Se excluyen
+matrices uniformes. SciPy aporta el máximo local y el etiquetado de mesetas.
+
+Con cada pico $(t_1,f_1)$ se emparejan hasta ocho picos posteriores en
+la zona objetivo $1\leq t_2-t_1\leq20$ y $|f_2-f_1|\leq160$, en índices
+discretos. Equivale a 46,44–928,80 ms y una diferencia frecuencial máxima
+de 861,33 Hz con la grilla inicial. Se toman primero las tramas más
+tempranas y, en una misma trama, los bins menores. La clave es la tupla
+entera $(f_1,f_2,t_2-t_1)$. El índice invertido en memoria guarda un conjunto
+de pares $(\mathrm{canción},t_1)$ por clave. Desplazar la constelación un
+número entero de tramas conserva las claves y desplaza las anclas.
+
+![Figura 12. Constelación de una consulta](../out/lab1/fig12_audio_constelacion.png)
+
+![Figura 13. Pares de picos usados en la huella](../out/lab1/fig13_audio_pares.png)
+
+### 6.4 Votación, posición y pruebas sintéticas (B5 y B7)
+
+Una coincidencia propone el desfase
+
+$$d=t_{\mathrm{canción}}-t_{\mathrm{fragmento}},\qquad
+\widehat{t}_{\mathrm{inicio}}=dH/f_s.$$
+
+Cada trama ancla de la consulta puede votar una sola vez por canción y
+desfase, aunque varias de sus claves coincidan. Se exige un mínimo de
+tres tramas ancla a un mismo desfase no negativo. Se elige la canción
+con mayor apoyo. Ante un empate entre canciones se devuelve una abstención.
+Un empate de desfases de la misma canción se resuelve con el menor.
+El conteo mide evidencia alineada. Como la posición se informa en pasos
+de 46,44 ms y se comparan dos grillas de tramas, la tolerancia de las
+pruebas de integración es un salto, incluso con fragmentos fuera de grilla.
+
+El catálogo de desarrollo contiene cuatro señales de 12 s a 22050 Hz
+generadas por semilla. Cada señal tiene sucesiones de notas de longitud
+variable, parciales, envolventes suaves y pausas. El experimento produce
+tres consultas por canción con posiciones y duraciones distintas, una de
+ellas con ruido blanco a 15 dB. La identidad y el instante real se usan
+para calcular el acierto y el error temporal después de reconocer. El
+error se informa para los aciertos. Las pruebas de integración incluyen
+dos semillas, consultas fuera de grilla, entradas cortas y vacías,
+señales sin coincidencias y repetibilidad.
+
+En la ejecución de desarrollo se reconocieron las 12 consultas, incluidas
+las cuatro con ruido a 15 dB. En los aciertos, el error absoluto medio fue
+7,66 ms y el máximo 25,22 ms. En la consulta de la Figura 14, la canción
+correcta recibió tres votos al estimar 2,554 s para un inicio de 2,529 s.
+Estas mediciones describen el catálogo sintético y las consultas evaluadas.
+
+![Figura 14. Histograma de votos por desfase y canción](../out/lab1/fig14_audio_votos.png)
+
+[Predicciones y errores por consulta](../out/lab1/tabla_audio_reconocimiento.csv)
+
+Las llamadas a la FFT real pertenecen a la STFT del caso aplicado. En esta
+etapa se evalúa el funcionamiento con señales sintéticas. La evaluación
+sobre música real y las nueve condiciones de B6 quedan pendientes.
+
+---
+
+## 7. Conclusiones
 
 1. El muestreo puede producir las mismas muestras a partir de frecuencias continuas distintas. El plegado predice la frecuencia aparente bajo la convención de banda base.
 2. La duración, la ventana y las características de los tonos afectan su separación. El relleno con ceros densifica la grilla. En el experimento de fuga, Hann permite distinguir el tono débil.

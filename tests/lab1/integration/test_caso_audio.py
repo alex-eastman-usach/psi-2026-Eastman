@@ -1,0 +1,75 @@
+import numpy as np
+import pytest
+
+from psi_lab.lab1.caso_audio import (
+    FS_AUDIO,
+    SALTO_AUDIO,
+    construir_indice,
+    reconocer,
+)
+from psi_lab.lab1.datos import agregar_ruido_blanco, extraer_fragmento, generar_catalogo_sintetico
+
+
+@pytest.fixture(scope="module", params=[2026, 743])
+def catalogo_e_indice(request):
+    catalogo = generar_catalogo_sintetico(semilla=request.param)
+    return catalogo, construir_indice(catalogo)
+
+
+@pytest.mark.parametrize(
+    ("cancion", "inicio", "duracion", "snr"),
+    [
+        ("sintetica_1", 0, 3, None),
+        ("sintetica_3", 173 * SALTO_AUDIO / FS_AUDIO, 3, None),
+        ("sintetica_1", 2.529, 3.5, None),
+        ("sintetica_3", 2.763, 3.5, None),
+        ("sintetica_2", 5.700, 3.2, 15),
+        ("sintetica_4", 6.866, 3.2, 15),
+    ],
+)
+def test_reconoce_fragmento_y_estima_desfase(catalogo_e_indice, cancion, inicio, duracion, snr):
+    catalogo, indice = catalogo_e_indice
+    x, fs = catalogo[cancion]
+    consulta, inicio_real = extraer_fragmento(x, fs, inicio, duracion)
+    if snr is not None:
+        consulta = agregar_ruido_blanco(consulta, snr, semilla=53)
+    # La identidad y la posición verdaderas solo intervienen en la evaluación.
+    resultado = reconocer(consulta, fs, indice)
+
+    assert resultado is not None
+    assert resultado.cancion == cancion
+    salto_s = SALTO_AUDIO / FS_AUDIO
+    # Los máximos se cuantizan en dos grillas de tramas antes de restar sus tiempos.
+    assert resultado.inicio_s == pytest.approx(inicio_real, abs=salto_s)
+    if inicio_real / salto_s == pytest.approx(round(inicio_real / salto_s)):
+        assert resultado.desfase_tramas == round(inicio_real / salto_s)
+    assert reconocer(consulta, fs, indice) == resultado
+
+
+def test_rechaza_consultas_sin_coincidencias_y_demasiado_cortas(catalogo_e_indice):
+    catalogo, indice = catalogo_e_indice
+    x, fs = catalogo["sintetica_2"]
+    assert reconocer([], fs, indice) is None
+    assert reconocer(x[: fs // 20], fs, indice) is None
+    assert reconocer(np.zeros(fs), fs, indice) is None
+    t = np.arange(3 * fs) / fs
+    assert reconocer(np.cos(2 * np.pi * 4219 * t), fs, indice) is None
+
+
+def test_reconocer_se_abstiene_si_dos_identidades_tienen_evidencia_igual():
+    audio = generar_catalogo_sintetico(cantidad=1)["sintetica_1"]
+    indice = construir_indice({"copia_a": audio, "copia_b": audio})
+    x, fs = audio
+    assert reconocer(x[: 3 * fs], fs, indice) is None
+
+
+def test_catalogo_e_indice_son_reproducibles():
+    a = generar_catalogo_sintetico(semilla=17, cantidad=2)
+    b = generar_catalogo_sintetico(semilla=17, cantidad=2)
+    assert a.keys() == b.keys()
+    for cancion in a:
+        x, fs = a[cancion]
+        y, otra_fs = b[cancion]
+        assert fs == otra_fs
+        np.testing.assert_array_equal(x, y)
+    assert construir_indice(a) == construir_indice(b)
