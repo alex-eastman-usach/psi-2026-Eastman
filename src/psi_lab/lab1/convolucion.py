@@ -107,17 +107,20 @@ def convolucion_fft(x, h):
 
 
 def convolucion_circular_fft(x, h):
-    """Convolucion via FFT sin relleno para convolucion lineal (solo iguala largos).
+    """Devuelve un período completo de la convolución circular mediante FFT propia.
 
-    Tarea 3.2 el efecto de aliasing
-    temporal cuando M < len(x) + len(h) - 1: las ultimas N_h - 1 muestras de la
-    respuesta se envuelven y se suman sobre el comienzo de la señal.
+    El período es la menor potencia de 2 que admite ambos operandos. Si es menor
+    que el largo lineal, la cola se suma al comienzo módulo ese período.
+    Con un operando vacío, devuelve un arreglo vacío.
     """
     x_arr = np.asarray(x, dtype=float)
     h_arr = np.asarray(h, dtype=float)
+    if x_arr.ndim != 1 or h_arr.ndim != 1:
+        raise ValueError("x y h deben ser arreglos unidimensionales.")
+    if x_arr.size == 0 or h_arr.size == 0:
+        return np.array([], dtype=float)
     n_max = max(x_arr.size, h_arr.size)
-    p = int(np.ceil(np.log2(max(1, n_max))))
-    m_circ = 1 << p
+    m_circ = 1 << (n_max - 1).bit_length()
 
     x_pad = np.pad(x_arr, (0, m_circ - x_arr.size), mode="constant")
     h_pad = np.pad(h_arr, (0, m_circ - h_arr.size), mode="constant")
@@ -126,4 +129,4 @@ def convolucion_circular_fft(x, h):
         _fft_radix2(x_pad, inversa=False) * _fft_radix2(h_pad, inversa=False),
         inversa=True,
     )
-    return np.real(y_circ[:n_max])
+    return np.real(y_circ)

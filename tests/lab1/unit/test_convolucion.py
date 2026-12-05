@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from psi_lab.lab1.convolucion import convolucion_directa, convolucion_fft
+from psi_lab.lab1.convolucion import convolucion_circular_fft, convolucion_directa, convolucion_fft
 
 
 @pytest.mark.parametrize("funcion_conv", [convolucion_directa, convolucion_fft])
@@ -45,3 +45,30 @@ def test_convolucion_es_conmutativa(funcion_conv):
     h = rng.normal(size=19)
 
     assert np.allclose(funcion_conv(x, h), funcion_conv(h, x), atol=1e-10)
+
+
+@pytest.mark.parametrize(
+    ("x", "h", "periodo"),
+    [
+        ([2], [3], 1),
+        ([1, 0, 2, 3], [1, 2, 3], 4),
+        ([1, 2, 3, 4, 5], [1, 0, 0, 0, 2], 8),
+        ([1, 2, 3, 4, 5, 6], [1, 2, 3], 8),
+    ],
+)
+def test_convolucion_circular_coincide_con_suma_modular(x, h, periodo):
+    h_pad = h + [0] * (periodo - len(h))
+    esperado = [
+        sum(xk * h_pad[(n - k) % periodo] for k, xk in enumerate(x))
+        for n in range(periodo)
+    ]
+    obtenido = convolucion_circular_fft(x, h)
+    assert obtenido.shape == (periodo,)
+    np.testing.assert_allclose(obtenido, esperado, rtol=0, atol=1e-12)
+
+
+def test_convolucion_circular_vacia_y_dimension_invalida():
+    assert convolucion_circular_fft([], [1]).size == 0
+    assert convolucion_circular_fft([1], []).size == 0
+    with pytest.raises(ValueError, match="unidimensionales"):
+        convolucion_circular_fft([[1]], [1])

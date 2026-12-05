@@ -17,6 +17,39 @@ def test_muestrear_largo_y_valores():
     assert x[0] == pytest.approx(1.0)
 
 
+@pytest.mark.parametrize(("duracion", "n"), [(0, 0), (0.14, 1), (0.25, 2), (0.35, 4)])
+def test_muestreo_redondea_al_par_en_empates(duracion, n):
+    t, x = muestrear(np.ones_like, fs=10, duracion=duracion)
+    np.testing.assert_array_equal(t, np.arange(n) / 10)
+    np.testing.assert_array_equal(x, np.ones(n))
+
+
+@pytest.mark.parametrize("fs", [0, -10, np.inf, np.nan, 10j, [10]])
+def test_muestreo_y_alias_rechazan_fs_invalida(fs):
+    with pytest.raises(ValueError, match="fs"):
+        muestrear(np.ones_like, fs, 1)
+    with pytest.raises(ValueError, match="fs"):
+        frecuencia_alias(3, fs)
+
+
+@pytest.mark.parametrize("duracion", [-1, np.inf, np.nan, [1]])
+def test_muestreo_rechaza_duracion_invalida(duracion):
+    with pytest.raises(ValueError, match="duracion"):
+        muestrear(np.ones_like, 10, duracion)
+
+
+@pytest.mark.parametrize("resultado", [1.0, [1], [[1] * 10], [1j] * 10, [np.inf] * 10])
+def test_muestreo_rechaza_resultados_invalidos(resultado):
+    with pytest.raises(ValueError, match="fun"):
+        muestrear(lambda t: resultado, 10, 1)
+
+
+def test_alias_plegado_vectorial_de_frecuencias_con_signo():
+    np.testing.assert_array_equal(frecuencia_alias([-23, -7, 0, 5, 10], 10), [3, 3, 0, 5, 0])
+    with pytest.raises(ValueError, match="frecuencias"):
+        frecuencia_alias([np.inf], 10)
+
+
 @pytest.mark.parametrize(
     ("f", "fs", "esperado"),
     [
@@ -62,5 +95,19 @@ def test_pico_espectro_cae_en_frecuencia_alias_aleatoria():
 
         f_pico = freqs[np.argmax(amp)]
         f_predicha = frecuencia_alias(f, fs)
-        # El pico discreto cae a lo sumo a medio paso de grilla (df = 1 / duracion)
-        assert f_pico == pytest.approx(f_predicha, abs=1.0 / duracion)
+        df = fs / x.size
+        # Medio bin acota la distancia al bin más próximo. Aquí se comprueba
+        # empíricamente argmax con un bin de margen, porque también afecta la fuga.
+        assert abs(f_pico - f_predicha) <= df
+
+
+def test_alias_coherente_aleatorio_cae_en_bin_exacto():
+    rng = np.random.default_rng(17)
+    for _ in range(10):
+        fs = int(rng.integers(80, 300))
+        alias = int(rng.integers(1, fs // 2))
+        f = fs * rng.integers(1, 5) + rng.choice([-alias, alias])
+        _, x = muestrear(crear_coseno(f), fs, 1)
+        freqs, amp = espectro(x, fs)
+        assert frecuencia_alias(f, fs) == alias
+        assert freqs[np.argmax(amp)] == pytest.approx(alias)

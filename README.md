@@ -1,6 +1,6 @@
 # PSI 2-2026 · Procesamiento de Señales e Imágenes (13318)
 
-[![CI](https://github.com/alex-eastman-usach/psi-2026-Eastman/actions/workflows/ci.yml/badge.svg)](https://github.com/alex-eastman-usach/psi-2026-Eastman/actions/workflows/ci.yml)
+[![CI](https://github.com/alex-eastman-usach/psi-2026-Eastman/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/alex-eastman-usach/psi-2026-Eastman/actions/workflows/ci.yml)
 
 Repositorio de laboratorios del curso **Procesamiento de Señales e Imágenes (13318)** de la Universidad de Santiago de Chile (USACH). Incluye la infraestructura reproducible de la **Actividad 1** y el desarrollo del **Laboratorio 1 (Unidades 1–2: Del muestreo al filtrado)**.
 
@@ -24,10 +24,11 @@ python -m venv .venv
 # En Linux / macOS:
 # python3 -m venv .venv && source .venv/bin/activate
 
-# Actualizar pip e instalar el paquete en modo editable junto con herramientas de desarrollo
-pip install --upgrade pip
-pip install -e ".[dev]"
+# Instalar el paquete con las herramientas de prueba y estilo
+python -m pip install ".[dev]"
 ```
+
+Para instalar solo las dependencias de ejecución, usa `python -m pip install .`.
 
 ### Ejecutar pruebas y revisión de estilo
 
@@ -42,6 +43,19 @@ ruff check .
   ```powershell
   psi-lab1 -o out/lab1
   ```
+
+El comando genera las figuras 1 a 9 y cuatro tablas en la carpeta de salida:
+
+- `tabla_aliasing.csv` registra frecuencias teóricas y medidas en Hz.
+- `tabla_tiempos_dft.csv` registra tamaño de la señal y medianas en segundos.
+- `tabla_tiempos_convolucion.csv` registra largos de señal y filtro y medianas en segundos.
+- `tabla_filtros_fir.csv` registra ancho de transición y atenuación de rechazo.
+
+Para comparar los tiempos se usan entradas con semilla fija, un lote de calentamiento y la
+mediana por llamada de cinco lotes. Solo el módulo de medición llama a `np.fft.fft`
+para cronometrar la referencia pedida en la tarea 2.2. El enunciado también reserva
+`np.fft` para pruebas en su regla general. La ubicación del benchmark en los experimentos
+del CLI es una decisión de implementación pendiente de confirmación docente.
 
 ---
 
@@ -81,6 +95,13 @@ docker compose run --rm lab1
     - `fs` (`float`): frecuencia de muestreo en $[\text{Hz}]$.
   - **Retorno**: frecuencia aparente plegada en la primera zona de Nyquist $[0, f_s / 2]$ en $[\text{Hz}]$ (`float` si `f` es escalar, `np.ndarray` si `f` es arreglo).
 
+En estas funciones, $f_s$ debe ser una frecuencia positiva y finita. La duración se expresa
+en segundos y debe ser finita y no negativa. El número de muestras se redondea al entero más
+cercano, con empate al par. Si el conteo es cero se devuelven dos arreglos vacíos. La función
+vectorizada debe producir muestras reales y finitas con la misma forma que el eje de tiempos.
+El alias describe la frecuencia aparente y la recuperación de la original exige información
+adicional, como conocer que está estrictamente por debajo de Nyquist.
+
 #### 2 · DFT, resolución y fuga espectral (`psi_lab.lab1.dft`)
 
 - **`dft(x)`**
@@ -98,8 +119,16 @@ docker compose run --rm lab1
     - `x` (`array_like` 1D de largo $N$): señal discreta real en el tiempo.
     - `fs` (`float`): frecuencia de muestreo en $[\text{Hz}]$.
     - `ventana` (`str`, opcional): tipo de ventana temporal en `{"rect", "hann", "hamming"}` (por defecto `"rect"`).
-    - `nfft` (`int` o `None`, opcional): largo de la DFT; si `nfft > len(x)`, rellena con ceros al final tras aplicar la ventana.
-  - **Retorno**: tupla `(freqs, amp)` de dos `np.ndarray` 1D (`float`) de largo $\lfloor M/2 \rfloor + 1$ (donde $M = \text{nfft}$ o $N$), con el eje de frecuencias en $[\text{Hz}]$ en $[0, f_s/2]$ y las amplitudes unilaterales normalizadas por $N$.
+    - `nfft`. Con `None` se usa $N$. Un valor explícito debe ser un entero positivo y al menos $N$. Los ceros se agregan después de aplicar la ventana.
+  - **Retorno**. `(freqs, amp)` son dos arreglos 1D de largo $\lfloor M/2\rfloor+1$ para una señal no vacía, con $M$ igual al largo de la DFT. Se devuelven dos arreglos vacíos si la señal está vacía.
+
+La señal de entrada debe ser real y finita y $f_s$ positiva y finita. La frecuencia del bin
+$k$ es $kf_s/M$ en Hz. Se divide el módulo de la DFT por la suma de la ventana aplicada a
+las $N$ muestras. La duplicación se aplica a los bins con par conjugado, por lo que DC y Nyquist
+para $M$ par conservan su amplitud sin duplicar. Para $M$ impar, el último bin está por debajo
+de Nyquist y se duplica. El resultado expresa amplitud en las unidades de la señal. Hann con
+dos muestras se rechaza porque la suma de la ventana es cero.
+
 
 #### 3 · Convolución (`psi_lab.lab1.convolucion`)
 
@@ -114,6 +143,11 @@ docker compose run --rm lab1
     - `x` (`array_like` 1D de largo $N_x$): señal de entrada.
     - `h` (`array_like` 1D de largo $N_h$): respuesta al impulso del filtro.
   - **Retorno**: `np.ndarray` 1D (`float`) de largo $L = N_x + N_h - 1$ con la convolución lineal calculada mediante el teorema de la convolución y algoritmo FFT radix-2 propio con relleno de ceros hasta $M = 2^{\lceil \log_2 L \rceil}$ en $O(M \log_2 M)$.
+
+- **`convolucion_circular_fft(x, h)`** devuelve un arreglo real de un período $M$, igual a la menor
+  potencia de dos mayor o igual que ambos largos. Los operandos reales 1D se completan con
+  ceros hasta $M$. Si $M<N_x+N_h-1$, la cola de la convolución lineal se suma módulo $M$.
+  Las tres convoluciones devuelven un arreglo vacío si algún operando es vacío.
 
 #### 4 · Filtros FIR por ventana (`psi_lab.lab1.filtros`)
 
@@ -147,3 +181,5 @@ El comando genera `fig8_respuestas_fir.png`, `tabla_filtros_fir.csv` y
 más próximo al corte por debajo y el de −20 dB más próximo por encima, con interpolación
 lineal en dB. Si falta un cruce, el ancho queda vacío. La atenuación de rechazo en dB es el
 negativo del máximo de la respuesta en la banda fija de 200 a 500 Hz.
+
+Consulta el [mínimo de la Actividad 1](informe/Checklist_ACT1.md) para los requisitos de entrega del repositorio.
