@@ -6,8 +6,7 @@ from psi_lab.lab1.convolucion import convolucion_circular_fft, convolucion_direc
 
 @pytest.mark.parametrize("funcion_conv", [convolucion_directa, convolucion_fft])
 def test_convolucion_coincide_con_numpy(funcion_conv):
-    # Tarea 3.1a: ambas implementaciones deben coincidir con np.convolve
-    # y producir un arreglo de largo len(x) + len(h) - 1.
+    # Comparamos con NumPy para verificar valores y largo de la salida
     rng = np.random.default_rng(101)
     x = rng.normal(size=75)
     h = rng.normal(size=23)
@@ -21,8 +20,7 @@ def test_convolucion_coincide_con_numpy(funcion_conv):
 
 @pytest.mark.parametrize("funcion_conv", [convolucion_directa, convolucion_fft])
 def test_convolucion_con_impulso_desplaza_senal(funcion_conv):
-    # Tarea 3.1b: convolucionar x[n] con un impulso unitario desplazado delta[n - d]
-    # debe desplazar la señal d muestras hacia la derecha (precedida por d ceros).
+    # Movemos el impulso para comprobar que la entrada se desplaza intata
     rng = np.random.default_rng(202)
     x = rng.normal(size=40)
     desplazamiento = 7
@@ -31,7 +29,7 @@ def test_convolucion_con_impulso_desplaza_senal(funcion_conv):
     h[desplazamiento] = 1.0
 
     y = funcion_conv(x, h)
-    # Las primeras d muestras deben ser cero y luego debe aparecer x intacta
+    # Miramos el prefjio para verificar que el desplazamiento deja ceros
     assert np.allclose(y[:desplazamiento], 0.0, atol=1e-12)
     assert np.allclose(y[desplazamiento : desplazamiento + x.size], x, atol=1e-10)
     assert np.allclose(y[desplazamiento + x.size :], 0.0, atol=1e-12)
@@ -39,7 +37,7 @@ def test_convolucion_con_impulso_desplaza_senal(funcion_conv):
 
 @pytest.mark.parametrize("funcion_conv", [convolucion_directa, convolucion_fft])
 def test_convolucion_es_conmutativa(funcion_conv):
-    # Tarea 3.1c: propiedad conmutativa x * h == h * x.
+    # Intercambiamos las entradas para ver si el orden cambia el resultdao
     rng = np.random.default_rng(303)
     x = rng.normal(size=53)
     h = rng.normal(size=19)

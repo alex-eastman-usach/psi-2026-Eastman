@@ -1,15 +1,10 @@
 """Caracterización de pasabajos FIR y demostración temporal con un chirp."""
 
-import csv
-
 import numpy as np
 from matplotlib.figure import Figure
 
+from psi_lab.lab1._resultados import amplitud_db, guardar_csv
 from psi_lab.lab1.filtros import filtrar, fir_pasabajos, respuesta_frecuencia
-
-
-def _magnitud_db(H):
-    return 20 * np.log10(np.maximum(np.abs(H), 1e-12))
 
 
 def _cruces_descendentes(freqs, db, nivel):
@@ -41,10 +36,10 @@ def _caracterizar_pasabajos(dir_salida, fs, fc):
         for ventana, etiqueta in ventanas.items():
             h = fir_pasabajos(fc, fs, largo, ventana)
             freqs, H = respuesta_frecuencia(h, fs)
-            db = _magnitud_db(H)
+            db = amplitud_db(abs(H))
             limites = _limites_transicion(freqs, db, fc)
             ancho = None if limites is None else limites[1] - limites[0]
-            # Una atenuación positiva indica pérdida respecto de la ganancia unitaria.
+            # Cambiamos el singo para expresar la perdia de ganancia como atenuacion positiva
             atenuacion = -np.max(db[freqs >= inicio_rechazo])
             filas.append([ventana, largo, fc, ancho, atenuacion])
             ax.plot(freqs, db, label=etiqueta)
@@ -61,12 +56,11 @@ def _caracterizar_pasabajos(dir_salida, fs, fc):
     fig.tight_layout()
     fig.savefig(dir_salida / "fig8_respuestas_fir.png", dpi=120)
 
-    with (dir_salida / "tabla_filtros_fir.csv").open("w", newline="", encoding="utf-8") as archivo:
-        writer = csv.writer(archivo)
-        writer.writerow(
-            ["ventana", "n_coef", "fc_Hz", "ancho_transicion_Hz", "atenuacion_rechazo_dB"]
-        )
-        writer.writerows(filas)
+    guardar_csv(
+        dir_salida / "tabla_filtros_fir.csv",
+        ["ventana", "n_coef", "fc_Hz", "ancho_transicion_Hz", "atenuacion_rechazo_dB"],
+        filas,
+    )
 
 
 def _graficar_chirp(dir_salida, fs, fc):
@@ -74,14 +68,14 @@ def _graficar_chirp(dir_salida, fs, fc):
     f_final = fs / 2
     tasa = f_final / duracion
     t = np.arange(round(fs * duracion)) / fs
-    # La fase integra f(t) = tasa*t. Arrancamos en DC.
+    # Integramos la frecuensia para que la fase siga un chirp que parte en cero
     x = np.cos(2 * np.pi * (tasa * t**2 / 2))
     h = fir_pasabajos(fc, fs, 101, "hamming")
     y = filtrar(x, h)
     t_corte = fc / tasa
     borde = (h.size - 1) / (2 * fs)
     freqs, H = respuesta_frecuencia(h, fs)
-    limites = _limites_transicion(freqs, _magnitud_db(H), fc)
+    limites = _limites_transicion(freqs, amplitud_db(abs(H)), fc)
 
     fig = Figure(figsize=(10, 6))
     ax_total, ax_detalle = fig.subplots(2, 1)

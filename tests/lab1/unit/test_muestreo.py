@@ -6,8 +6,7 @@ from psi_lab.lab1.muestreo import frecuencia_alias, muestrear
 
 
 def test_muestrear_largo_y_valores():
-    # Extiende la prueba de cantidad de muestras N = round(fs * duracion) de la
-    # actividad 1, verificando ademas el instante inicial y el paso Ts = 1/fs.
+    # Revisamos largo y paso para detectar un extemro extra en el eje
     fs = 100.0
     duracion = 1.5
     t, x = muestrear(lambda t: np.cos(2 * np.pi * 5.0 * t), fs=fs, duracion=duracion)
@@ -66,8 +65,7 @@ def test_frecuencia_alias_casos_teoricos(f, fs, esperado):
 
 
 def test_dos_frecuencias_producen_mismas_muestras():
-    # Dos cosenos cuyas frecuencias se pliegan al mismo alias (3 Hz y 7 Hz con fs=10 Hz)
-    # son indistinguibles en los instantes de muestreo t = n / fs.
+    # Comparamos dos cosenos para mostrar que la frecuensia original se pierde
     fs = 10.0
     duracion = 1.0
     _, x1 = muestrear(lambda t: np.cos(2 * np.pi * 3.0 * t), fs=fs, duracion=duracion)
@@ -80,9 +78,7 @@ def crear_coseno(f):
 
 
 def test_pico_espectro_cae_en_frecuencia_alias_aleatoria():
-    # En la actividad 1 se usa `freqs[np.argmax(amp)] == pytest.approx(f)`
-    # para f < fs/2. Aqui para la tarea 1.4 se usa
-    # cualquier combinacion aleatoria de f y fs usando `frecuencia_alias(f, fs)`.
+    # Probamos frecuencias sobre Nyquist para revisar el plegado con el espectro
     rng = np.random.default_rng(2026)
     duracion = 1.0
 
@@ -96,8 +92,7 @@ def test_pico_espectro_cae_en_frecuencia_alias_aleatoria():
         f_pico = freqs[np.argmax(amp)]
         f_predicha = frecuencia_alias(f, fs)
         df = fs / x.size
-        # Medio bin acota la distancia al bin más próximo. Aquí se comprueba
-        # empíricamente argmax con un bin de margen, porque también afecta la fuga.
+        # Damos un bin de margen porque la fuga puede mover el maxmio observado
         assert abs(f_pico - f_predicha) <= df
 
 

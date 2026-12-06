@@ -15,17 +15,15 @@ def _fft_radix2(x, inversa=False):
     if m <= 1:
         return x_arr.copy()
 
-    # 1. Permutacion por inversion de bits (bit-reversal):
-    # Al remodelar el arreglo en p dimensiones binarias e invertir
-    # el orden de los ejes con .T, el indice binario pasa a
-    # de forma vectorizada sin ciclos
+    # Invertimos el orden de los ejes binarios para agrupar las muestras
+    # que van juntas en la primera etpaa de mariposas
     p = round(float(np.log2(m)))
     if (1 << p) != m:
         raise ValueError("El largo para _fft_radix2 debe ser potencia de 2.")
 
     x_work = x_arr.reshape((2,) * p).T.copy().ravel()
 
-    # 2. Etapas de mariposa (bottom-up), doblando el tamaño de sub-DFT en cada paso:
+    # Unimos dos transfomadas chicas por etapa hasta completar el largo original
     signo = 2j if inversa else -2j
     m_etapa = 2
     while m_etapa <= m:
@@ -46,11 +44,8 @@ def _fft_radix2(x, inversa=False):
 
 def convolucion_directa(x, h):
     """Convolucion lineal completa (largo len(x) + len(h) - 1), por definicion."""
-    # Por definicion: y[n] = sum_{k=0}^{N_h - 1} h[k] * x[n - k].
-    # Interpretamos la suma como la superposicion de versiones desplazadas de x,
-    # ponderadas por cada coeficiente h[k] del filtro.
-    # De esta manera se ejecutan exactamente N_x * N_h multiplicaciones y sumas
-    # (complejidad O(N_x * N_h)) aprovechando operaciones vectoriales sobre x.
+    # Pensamos la suma como copias desplazadas de la entrada
+    # para multiplicar cada copia entera por un solo coeficente
     x_arr = np.asarray(x, dtype=float)
     h_arr = np.asarray(h, dtype=float)
     n_x = x_arr.size
@@ -70,15 +65,8 @@ def convolucion_directa(x, h):
 
 def convolucion_fft(x, h):
     """Misma convolucion lineal, via el teorema de la convolucion."""
-    # El teorema de la convolucion para la DFT establece que el producto punto a
-    # punto en frecuencia IDFT(DFT(x) * DFT(h)) corresponde a la convolucion
-    # CIRCULAR de periodo M.
-    # Para que la convolucion circular coincida exactamente con la convolucion
-    # LINEAL de largo L = N_x + N_h - 1 (evitando el traslape o aliasing temporal
-    # de la cola del filtro sobre el inicio de la señal), debemos rellenar ambos
-    # arreglos con ceros hasta un largo M >= L.
-    # Elegimos M como la menor potencia de 2 mayor o igual a L para aplicar
-    # directamente el algoritmo radix-2 en tiempo O(M log2 M).
+    # Rellenamos ambos arreglos hasta cubrir el largo lineal
+    # para evitar que la cola vuelva al inicio por la periodisidad de la DFT
     x_arr = np.asarray(x, dtype=float)
     h_arr = np.asarray(h, dtype=float)
     n_x = x_arr.size
@@ -88,22 +76,7 @@ def convolucion_fft(x, h):
         return np.array([], dtype=float)
 
     largo_lineal = n_x + n_h - 1
-    # Menor potencia de 2 mayor o igual a largo_lineal
-    p = int(np.ceil(np.log2(max(1, largo_lineal))))
-    m_fft = 1 << p
-
-    x_pad = np.pad(x_arr, (0, m_fft - n_x), mode="constant")
-    h_pad = np.pad(h_arr, (0, m_fft - n_h), mode="constant")
-
-    # Transformamos al dominio de la frecuencia, multiplicamos punto a punto
-    # y volvemos al tiempo mediante la transformada inversa.
-    x_freq = _fft_radix2(x_pad, inversa=False)
-    h_freq = _fft_radix2(h_pad, inversa=False)
-    y_pad = _fft_radix2(x_freq * h_freq, inversa=True)
-
-    # Recortamos los ceros sobrantes para devolver exactamente las L muestras
-    # de la convolucion lineal y descartamos la parte imaginaria residual (~1e-16).
-    return np.real(y_pad[:largo_lineal])
+    return _convolucion_por_periodo(x_arr, h_arr, largo_lineal)[:largo_lineal]
 
 
 def convolucion_circular_fft(x, h):
@@ -119,14 +92,13 @@ def convolucion_circular_fft(x, h):
         raise ValueError("x y h deben ser arreglos unidimensionales.")
     if x_arr.size == 0 or h_arr.size == 0:
         return np.array([], dtype=float)
-    n_max = max(x_arr.size, h_arr.size)
-    m_circ = 1 << (n_max - 1).bit_length()
+    return _convolucion_por_periodo(x_arr, h_arr, max(x_arr.size, h_arr.size))
 
-    x_pad = np.pad(x_arr, (0, m_circ - x_arr.size), mode="constant")
-    h_pad = np.pad(h_arr, (0, m_circ - h_arr.size), mode="constant")
 
-    y_circ = _fft_radix2(
-        _fft_radix2(x_pad, inversa=False) * _fft_radix2(h_pad, inversa=False),
-        inversa=True,
-    )
-    return np.real(y_circ)
+def _convolucion_por_periodo(x, h, largo_minimo):
+    # Compartimos el calculo FFT porque el plegado solo depende del periodo elegido
+    periodo = 1 << (largo_minimo - 1).bit_length()
+    x_pad = np.pad(x, (0, periodo - x.size))
+    h_pad = np.pad(h, (0, periodo - h.size))
+    producto = _fft_radix2(x_pad) * _fft_radix2(h_pad)
+    return np.real(_fft_radix2(producto, inversa=True))

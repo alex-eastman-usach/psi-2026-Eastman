@@ -1,6 +1,39 @@
-"""Catálogo y consultas reproducibles de audio sintético."""
+"""Lectura de música local y generación reproducible de señales de prueba."""
+
+import shutil
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
+from scipy.io import wavfile
+
+FORMATOS_AUDIO = {".wav", ".mp3", ".flac", ".ogg", ".m4a"}
+
+
+def leer_audio(ruta):
+    """Lee audio local y devuelve (muestras, frecuencia en Hz)."""
+    ruta = Path(ruta)
+    if ruta.suffix.lower() == ".wav":
+        fs, audio = wavfile.read(ruta)
+        return audio, fs
+
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        raise RuntimeError("Instala FFmpeg para leer audio comprimido o usa archivos WAV.")
+
+    # Decodificamos a PCM temporal para conserbar la tasa y los canales originales
+    with TemporaryDirectory() as carpeta:
+        wav = Path(carpeta) / "audio.wav"
+        proceso = subprocess.run(
+            [ffmpeg, "-nostdin", "-v", "error", "-i", str(ruta.resolve()),
+             "-map", "0:a:0", "-c:a", "pcm_f32le", str(wav)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
+        )
+        if proceso.returncode:
+            raise ValueError(f"No se pudo decodificar {ruta}: {proceso.stderr.strip()}")
+        fs, audio = wavfile.read(wav)
+    return audio, fs
 
 
 def generar_catalogo_sintetico(semilla=2026, cantidad=4):

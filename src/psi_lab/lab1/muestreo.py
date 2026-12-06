@@ -38,17 +38,12 @@ def frecuencia_alias(f, fs):
     f = np.asarray(f)
     if f.dtype.kind not in "iuf" or not np.all(np.isfinite(f)):
         raise ValueError("f debe contener frecuencias reales finitas.")
-    # Al muestrear cos(2*pi*f*t) en t = n/fs se obtiene cos(2*pi*(f/fs)*n).
-    # Como la exponencial discreta es periodica cada multiplo entero de fs y
-    # el coseno es una funcion par (cos(-x) = cos(x)), cualquier frecuencia f
-    # fuera de la banda base [0, fs/2] se pliega sobre dicho intervalo.
-    #
-    # Paso 1: llevamos |f| al intervalo principal [0, fs) mediante el modulo fs.
+    # Llevamos la frecuensia al primer periodo porque un multiplo de la tasa
+    # completa vueltas enteras entre muestras
     r = np.mod(np.abs(f.astype(float)), fs)
 
-    # Paso 2: si el residuo supera la frecuencia de Nyquist (fs / 2), la componente
-    # cae en la mitad superior del periodo espectral y se refleja como fs - r
-    # (correspondiente al conjugado de frecuencia negativa).
+    # Reflejamos el residuo sobre Nyquist para recuperar la frecuensia aparente
+    # que vemos en el lado positibo del espectro
     f_aparente = np.where(r > fs / 2.0, fs - r, r)
 
     if np.ndim(f) == 0:

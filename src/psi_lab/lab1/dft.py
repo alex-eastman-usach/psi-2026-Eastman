@@ -29,7 +29,7 @@ def _transformada_por_definicion(valores, inversa):
     signo = 2j if inversa else -2j
     fase = (signo * np.pi / n_total) * indices
     salida = np.empty(n_total, dtype=complex)
-    # Evalúa las mismas sumas O(N²) por bloques de filas para acotar la memoria.
+    # Calculamos las mismas sumas por grupos de filas para acotar la memoria
     filas_por_bloque = max(1, 2**20 // n_total)
     for inicio in range(0, n_total, filas_por_bloque):
         fin = min(inicio + filas_por_bloque, n_total)
@@ -48,18 +48,15 @@ def _obtener_ventana(n, nombre):
     if n <= 1:
         return np.ones(n, dtype=float)
 
-    # Indice temporal normalizado sobre N - 1 para que la ventana sea simetrica
-    # extremo a extremo
+    # Dividimos por N menos uno para que los dos extremos queden a la misma alturra
     idx = np.arange(n, dtype=float)
     fase = 2.0 * np.pi * idx / (n - 1)
 
     if nombre_limpio == "rect":
-        # Ventana rectangular: truncamiento abrupto, lobulo principal mas angosto
-        # pero lobulos laterales altos (-13 dB) que producen fuerte fuga espectral.
+        # Dejamos un corte brusco para ver cuanta fuga dejan los lobulos laterlaes
         return np.ones(n, dtype=float)
     if nombre_limpio == "hann":
-        # Ventana de Hann: llega suavemente a cero en los bordes, reduciendo
-        # los lobulos laterales
+        # Bajamos a cero en los bordes para que los lobulos laterlaes pierdan fuerza
         return 0.5 - 0.5 * np.cos(fase)
     return 0.54 - 0.46 * np.cos(fase)
 
@@ -93,7 +90,11 @@ def espectro(x, fs, ventana="rect", nfft=None):
     x_proc = np.pad(x * w, (0, m_fft - x.size))
     n_un_lado = m_fft // 2 + 1
     freqs = np.arange(n_un_lado, dtype=float) * (fs / m_fft)
-    amp = np.abs(dft(x_proc)[:n_un_lado]) / suma_ventana
-    # Duplica la amplitud de pares conjugados. DC y el Nyquist par no tienen par.
-    amp[1 : (m_fft + 1) // 2] *= 2.0
-    return freqs, amp
+    return freqs, _amplitud_unilateral(dft(x_proc)[:n_un_lado], m_fft, suma_ventana)
+
+
+def _amplitud_unilateral(coeficientes, largo_fft, ganancia):
+    amp = np.abs(coeficientes) / ganancia
+    # Duplicamos solo los bins con par para no contar DC ni Nyquist dos veces
+    amp[1 : (largo_fft + 1) // 2] *= 2.0
+    return amp

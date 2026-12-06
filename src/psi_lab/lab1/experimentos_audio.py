@@ -1,10 +1,9 @@
 """Experimentos con señales sintéticas para el caso aplicado de audio."""
 
-import csv
-
 import numpy as np
 from matplotlib.figure import Figure
 
+from psi_lab.lab1._resultados import amplitud_db, guardar_csv
 from psi_lab.lab1.caso_audio import (
     FS_AUDIO,
     SALTO_AUDIO,
@@ -19,28 +18,16 @@ from psi_lab.lab1.caso_audio import (
     votar_desfases,
 )
 from psi_lab.lab1.datos import agregar_ruido_blanco, extraer_fragmento, generar_catalogo_sintetico
+from psi_lab.lab1.dft import _amplitud_unilateral
 from psi_lab.lab1.filtros import respuesta_frecuencia
 from psi_lab.lab1.muestreo import frecuencia_alias
-
-
-def _guardar_csv(ruta, columnas, filas):
-    with ruta.open("w", newline="", encoding="utf-8") as archivo:
-        writer = csv.writer(archivo)
-        writer.writerow(columnas)
-        writer.writerows(filas)
 
 
 def _espectro_estacionario(x, fs):
     # El segundo central deja fuera los extremos y contiene ciclos enteros de ambos tonos.
     inicio = fs // 2
     _, f, Z = stft(x[inicio : inicio + fs], fs, n_fft=fs, ventana="rect")
-    amp = abs(Z[:, 0]) / fs
-    amp[1 : (fs + 1) // 2] *= 2
-    return f, amp
-
-
-def _db(amplitud):
-    return 20 * np.log10(np.maximum(amplitud, 1e-12))
+    return f, _amplitud_unilateral(Z[:, 0], fs, fs)
 
 
 def experimento_b1(dir_salida):
@@ -58,7 +45,7 @@ def experimento_b1(dir_salida):
     for ax, (senal, tasa, titulo) in zip(fig.subplots(3, 1), auxiliares):
         f, amp = _espectro_estacionario(senal, tasa)
         mediciones.append(amp)
-        ax.plot(f, _db(amp), lw=0.9)
+        ax.plot(f, amplitud_db(amp), lw=0.9)
         ax.set(
             title=titulo,
             xlim=(0, min(8000, tasa / 2)),
@@ -73,11 +60,11 @@ def experimento_b1(dir_salida):
     filas = []
     for tono in (1000, 7000):
         aparente = int(frecuencia_alias(tono, FS_AUDIO))
-        atenuacion = _db(sin_fir[aparente]) - _db(con_fir[aparente])
+        atenuacion = amplitud_db(sin_fir[aparente]) - amplitud_db(con_fir[aparente])
         filas.append(
             (tono, aparente, original[tono], sin_fir[aparente], con_fir[aparente], atenuacion)
         )
-    _guardar_csv(
+    guardar_csv(
         dir_salida / "tabla_audio_aliasing.csv",
         ["tono_Hz", "aparente_Hz", "amp_original", "amp_sin_fir", "amp_con_fir", "atenuacion_dB"],
         filas,
@@ -88,10 +75,10 @@ def experimento_b1(dir_salida):
         h = _filtro_antialias(origen, FS_AUDIO)
         f, H = respuesta_frecuencia(h, origen, n=32769)
         magnitud = abs(H)
-        paso = np.max(abs(_db(magnitud[f <= 4300])))
-        rechazo = -_db(magnitud[f >= FS_AUDIO / 2].max())
+        paso = np.max(abs(amplitud_db(magnitud[f <= 4300])))
+        rechazo = -amplitud_db(magnitud[f >= FS_AUDIO / 2].max())
         filas.append((origen, FS_AUDIO, h.size, 4800, paso, rechazo))
-    _guardar_csv(
+    guardar_csv(
         dir_salida / "tabla_audio_fir.csv",
         [
             "fs_origen_Hz",
@@ -107,7 +94,7 @@ def experimento_b1(dir_salida):
 
 def _dibujar_espectrograma(ax, t, f, Z):
     mag = abs(Z)
-    db = _db(mag / max(mag.max(), 1e-12))
+    db = amplitud_db(mag / max(mag.max(), 1e-12))
     return ax.pcolormesh(t, f, db, shading="auto", vmin=-55, vmax=0, cmap="magma")
 
 
@@ -141,7 +128,7 @@ def experimento_b2(dir_salida):
     ejes[-1].set_xlabel("Centro de trama [s]")
     fig.colorbar(malla, ax=ejes, label="Magnitud [dB ref. máximo de cada panel]")
     fig.savefig(dir_salida / "fig11_audio_stft.png", dpi=120)
-    _guardar_csv(
+    guardar_csv(
         dir_salida / "tabla_audio_stft.csv",
         [
             "n_fft",
@@ -223,7 +210,7 @@ def experimento_reconocimiento(dir_salida):
             if j == 0 and k == 1:
                 _figuras_huella(dir_salida, consulta, fs, indice, real)
 
-    _guardar_csv(
+    guardar_csv(
         dir_salida / "tabla_audio_reconocimiento.csv",
         [
             "cancion_real",

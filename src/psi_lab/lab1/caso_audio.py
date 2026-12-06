@@ -170,8 +170,13 @@ def extraer_huella(x, fs):
 
 def construir_indice(catalogo):
     """Convierte {canción: (audio, fs)} en {hash: {(canción, trama_ancla)}}."""
+    return indexar_canciones(catalogo.items())
+
+
+def indexar_canciones(canciones):
+    """Indexa pares (canción, (audio, fs)) que pueden llegar de uno en uno."""
     indice = {}
-    for cancion, (audio, fs) in catalogo.items():
+    for cancion, (audio, fs) in canciones:
         for clave, ancla in extraer_huella(audio, fs):
             indice.setdefault(clave, set()).add((cancion, ancla))
     return indice

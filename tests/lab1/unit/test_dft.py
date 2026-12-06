@@ -5,8 +5,7 @@ from psi_lab.lab1.dft import dft, espectro, idft
 
 
 def test_dft_coincide_con_numpy_fft():
-    # Tarea 2.1a: verificamos que nuestra DFT por definicion coincida con np.fft.fft
-    # tanto para señales reales como complejas de distintos largos.
+    # Comparamos señales reales y complejas para pillar errores de singo o escala
     rng = np.random.default_rng(42)
     for n in (16, 37, 64):
         x = rng.normal(size=n) + 1j * rng.normal(size=n)
@@ -23,7 +22,7 @@ def test_idft_recupera_senal_compleja(n):
 
 @pytest.mark.parametrize("n", [47, 48])
 def test_simetria_conjugada_senal_real(n):
-    # Tarea 2.1c: para toda señal real x[n], su DFT cumple simetria hermítica
+    # Emparejamos los bins positivos y negativos porque la entrada es real
     rng = np.random.default_rng(7)
     x = rng.normal(size=n)
     X = dft(x)
@@ -34,7 +33,7 @@ def test_simetria_conjugada_senal_real(n):
 
 @pytest.mark.parametrize("compleja", [False, True])
 def test_teorema_de_parseval(compleja):
-    # Tarea 2.1d: conservacion de la energia entre tiempo y frecuencia:
+    # Comparamos la energia en ambos dominios con la escalla que usa la inverza
     rng = np.random.default_rng(99)
     x = rng.normal(loc=0.5, scale=2.0, size=64)
     if compleja:
@@ -55,7 +54,7 @@ def test_espectro_recupera_amplitud_del_tono_coherente(ventana, factor):
 
     assert freqs.size == amp.size == (n * factor) // 2 + 1
     assert freqs[np.argmax(amp)] == pytest.approx(20)
-    # Las ventanas simétricas dejan una contribución pequeña de la imagen negativa.
+    # Damos margen para la contribucion chica de la imagen de frecuensia negativa
     assert amp.max() == pytest.approx(2.5, rel=1e-5)
 
 

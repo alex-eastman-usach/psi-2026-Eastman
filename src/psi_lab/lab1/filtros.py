@@ -59,6 +59,7 @@ def fir_pasabajos(fc, fs, n_coef, ventana="hamming"):
     corte_relativo = fc / nyquist
     h = corte_relativo * np.sinc(corte_relativo * indice_centrado)
     h *= _obtener_ventana(n_coef, ventana)
+    # Normalizamos con la suma de los coeficentes para dejar ganancia unitaria en DC
     ganancia_dc = h.sum()
     if abs(ganancia_dc) <= np.finfo(float).eps * np.abs(h).sum():
         raise ValueError("El filtro enventanado carece de una ganancia normalizable en DC.")
@@ -66,6 +67,7 @@ def fir_pasabajos(fc, fs, n_coef, ventana="hamming"):
 
 
 def _complemento(h):
+    # Pedimos un centro entero para que el impuslo quede alineado con el filtro
     if h.size % 2 == 0:
         raise ValueError("La inversión espectral por impulso centrado requiere n_coef impar.")
     complemento = -h
@@ -105,7 +107,7 @@ def respuesta_frecuencia(h, fs, n=4096):
 
     fraccion = np.linspace(0, 1, n)
     z = np.exp(-1j * np.pi * fraccion)
-    # Horner evalúa sum_k h[k] z**k con espacio de trabajo O(n).
+    # Evaluamos con Horner para usar todos los coeficientes sin guardar una matriz
     respuesta = np.zeros(n, dtype=complex)
     for coeficiente in h[::-1]:
         respuesta *= z
@@ -123,6 +125,7 @@ def filtrar(x, h):
     h = _vector(h, "h")
     if h.size == 0 or h.size % 2 == 0:
         raise ValueError("h debe tener un largo impar y positivo para compensar el retardo.")
+    # Corremos el inicio del recrote para compensar el retardo del FIR simetrico
     retardo = h.size // 2
     y = convolucion_directa(x, h)
     return y[retardo : retardo + x.size]

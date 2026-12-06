@@ -3,8 +3,6 @@
 from statistics import median
 from time import perf_counter
 
-import numpy as np
-
 from psi_lab.lab1.dft import dft
 
 
@@ -20,6 +18,6 @@ def mediana_tiempo(funcion, *args, llamadas=1):
     return median(tiempos)
 
 
-def medir_transformadas(x):
-    """Compara la DFT propia con NumPy únicamente como referencia de tiempo."""
-    return mediana_tiempo(dft, x), mediana_tiempo(np.fft.fft, x, llamadas=32)
+def medir_transformadas(x, fft_referencia):
+    """Compara los tiempos de la DFT propia y una FFT sobre la misma entrada."""
+    return mediana_tiempo(dft, x), mediana_tiempo(fft_referencia, x, llamadas=32)
