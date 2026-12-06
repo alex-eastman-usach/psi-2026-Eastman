@@ -52,10 +52,17 @@ La parte común genera las figuras 1 a 9 y cuatro tablas en la carpeta de salida
 - `tabla_filtros_fir.csv` registra ancho de transición y atenuación de rechazo.
 
 Para comparar los tiempos se usan entradas con semilla fija, un lote de calentamiento y la
-mediana por llamada de cinco lotes. Solo el módulo de medición llama a `np.fft.fft`
-para cronometrar la referencia pedida en la tarea 2.2. El enunciado también reserva
-`np.fft` para pruebas en su regla general. La ubicación del benchmark en los experimentos
-del CLI es una decisión de implementación pendiente de confirmación docente.
+mediana por llamada de cinco lotes. El comando instalado compara contra la FFT radix-2
+propia. Para reproducir la comparación de la tarea 2.2 con NumPy, usa el script de
+referencia del directorio de pruebas desde la raíz del repositorio:
+
+```powershell
+python tests/lab1/benchmark_referencia.py -o out/lab1
+```
+
+El script genera las mismas figuras y tablas, con la FFT de NumPy como referencia
+en la figura 2 y la columna `fft_numpy_mediana_s` de la tabla de tiempos.
+Docker Compose usa este script para reproducir los resultados del informe.
 
 ---
 
@@ -249,5 +256,26 @@ fragmento, inicio_real = extraer_fragmento(audio, fs, inicio_s=2.646, duracion_s
 prediccion = reconocer(fragmento, fs, indice)
 ```
 
-Los resultados corresponden a desarrollo y pruebas con audio sintético. La
-evaluación B6 con música real y la selección final de parámetros están pendientes.
+### Evaluación B6 con música real
+
+Coloca WAV, MP3, FLAC, OGG o M4A de FMA o música propia en `data/musica/`. Se admiten
+subcarpetas. Usa canciones de al menos 10 segundos. Para formatos comprimidos,
+instala FFmpeg localmente. La imagen Docker ya lo incluye.
+
+```powershell
+psi-lab1 --catalogo-audio data/musica --cantidad-canciones 30 --consultas-por-cancion 3 --semilla-audio 2026
+docker compose run --rm lab1 --salida /out/lab1 --catalogo-audio /app/data/musica
+```
+
+La semilla fija el subconjunto del catálogo (30 a 100 canciones), las posiciones
+de inicio y el ruido blanco. Para cada duración de 2, 5 y 10 s, cada fragmento
+se prueba a 10, 0 y −5 dB con la misma realización de ruido reescalada. El SNR
+se fija sobre el fragmento mono antes del remuestreo.
+
+- `catalogo_audio_b6.csv` registra los archivos usados y la configuración.
+- `consultas_audio_b6.csv` registra identidad y posición real y estimada, votos y acierto.
+- `tabla_audio_b6.csv` resume exactitud, errores y abstenciones en las nueve condiciones.
+  La exactitud cuenta las abstenciones como fallos. El error temporal se calcula
+  sobre identificaciones correctas y queda vacío si ninguna fue correcta.
+
+Sin `--catalogo-audio`, el comando genera los resultados sintéticos sin descargar música.

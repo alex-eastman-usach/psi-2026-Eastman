@@ -80,7 +80,7 @@ El espectro de amplitud de una señal real transforma $x[n]w[n]$, con relleno ha
 
 Se comparan ambos métodos para $N=2^4,\ldots,2^{12}$ con las mismas señales por tamaño y semilla fija. Tras un lote de calentamiento se mide la mediana del tiempo por llamada de cinco lotes, con una llamada por lote para la DFT propia y 32 para la referencia rápida. El CLI guarda las medianas en segundos en [tabla_tiempos_dft.csv](../out/lab1/tabla_tiempos_dft.csv) y muestra pendientes empíricas ajustadas desde $N=128$. La DFT por definición tiene coste cuadrático. La FFT tiene coste $O(N\log N)$, por lo que su pendiente logarítmica no es una constante exacta. El entorno y los tamaños medidos también influyen.
 
-La regla general del enunciado reserva la FFT de NumPy para pruebas, y la tarea 2.2 pide medirla. Para permitir la regeneración por CLI y Compose, la referencia se llama desde el módulo de medición y se usa solo para cronometrar. La DFT, el espectro y las convoluciones emplean sus algoritmos propios. Esta decisión de implementación queda sujeta a confirmación docente.
+La comparación de la tarea 2.2 se reproduce con `python tests/lab1/benchmark_referencia.py -o out/lab1`. El servicio `lab1` usa ese mismo script. El comando instalado `psi-lab1` compara por defecto contra la FFT radix-2 propia. La DFT, el espectro y las convoluciones de la parte común emplean sus algoritmos propios en ambos recorridos.
 
 ![Figura 2: Complejidad temporal DFT vs FFT](../out/lab1/fig2_complejidad_dft.png)
 
@@ -143,7 +143,7 @@ Con $N_x$ fijo el costo de la directa crece linealmente en $N_h$. Todos los tama
 
 ---
 
-## 5. Parte Común 4 · Filtros FIR por ventana (sección provisional)
+## 5. Parte Común 4 · Filtros FIR por ventana
 
 ### 5.1 Diseño y compensación de retardo
 
