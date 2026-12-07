@@ -202,16 +202,28 @@ class Reconocimiento:
     votos: int
 
 
-def reconocer(x, fs, indice):
-    """Reconoce una consulta o devuelve None ante apoyo insuficiente o empate."""
-    histograma = votar_desfases(extraer_huella(x, fs), indice)
+def reconocer(x, fs, indice, razon_minima=2.0):
+    """Reconoce una consulta o devuelve None si la evidencia no basta.
+
+    La canción ganadora necesita al menos 3 tramas ancla alineadas y
+    razon_minima veces los votos de la mejor canción alternativa.
+    """
+    return decidir(votar_desfases(extraer_huella(x, fs), indice), razon_minima)
+
+
+def decidir(histograma, razon_minima=2.0):
+    """Elige canción y desfase a partir de {(canción, desfase): votos}."""
+    if not razon_minima >= 1:
+        raise ValueError("razon_minima debe ser al menos 1.")
     # Una consulta extraída del catálogo empieza en un tiempo no negativo.
     validos = [(votos, cancion, dt) for (cancion, dt), votos in histograma.items() if dt >= 0]
-    mejor = max((votos for votos, _, _ in validos), default=0)
-    if mejor < 3:
+    if not validos:
         return None
-    ganadores = [(cancion, dt) for votos, cancion, dt in validos if votos == mejor]
-    if len({cancion for cancion, _ in ganadores}) != 1:
+    # Gana el desfase con mas votos y, ante empate en la misma cancion, el menor
+    votos, cancion, dt = min(validos, key=lambda c: (-c[0], c[2]))
+    rival = max((v for v, otra, _ in validos if otra != cancion), default=0)
+    # Las canciones ajenas tambien suman votos al azar, asi que exigimos sobresalir de ellas
+    if votos < 3 or votos <= rival or votos < razon_minima * rival:
         return None
-    cancion, dt = min(ganadores)
-    return Reconocimiento(cancion, dt * SALTO_AUDIO / FS_AUDIO, dt, mejor)
+    return Reconocimiento(cancion, dt * SALTO_AUDIO / FS_AUDIO, dt, votos)
+

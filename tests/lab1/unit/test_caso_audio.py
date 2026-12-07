@@ -3,6 +3,7 @@ import pytest
 
 from psi_lab.lab1.caso_audio import (
     convertir_mono,
+    decidir,
     detectar_picos,
     generar_huellas,
     preprocesar_audio,
@@ -195,3 +196,23 @@ def test_votos_deduplican_hashes_y_cuentan_tramas_ancla_distintas():
         ("tema", 16): 1,
         ("otro", 13): 1,
     }
+
+
+def test_decidir_exige_superar_a_la_cancion_rival():
+    histograma = {("a", 5): 4, ("b", 7): 3}
+    assert decidir(histograma) is None
+    resultado = decidir(histograma, razon_minima=1.0)
+    assert (resultado.cancion, resultado.desfase_tramas, resultado.votos) == ("a", 5, 4)
+    assert decidir({("a", 5): 6, ("b", 7): 3}).cancion == "a"
+
+
+def test_decidir_ignora_desfases_negativos_y_desempata_por_el_menor():
+    histograma = {("a", 12): 3, ("a", 10): 3, ("a", -1): 9, ("b", 4): 1}
+    resultado = decidir(histograma)
+    assert (resultado.cancion, resultado.desfase_tramas, resultado.votos) == ("a", 10, 3)
+    assert decidir({("a", 3): 2}) is None
+
+
+def test_decidir_rechaza_razon_menor_que_uno():
+    with pytest.raises(ValueError):
+        decidir({}, razon_minima=0.9)

@@ -73,3 +73,12 @@ def test_catalogo_e_indice_son_reproducibles():
         assert fs == otra_fs
         np.testing.assert_array_equal(x, y)
     assert construir_indice(a) == construir_indice(b)
+
+
+def test_no_reconoce_canciones_que_no_estan_en_el_indice():
+    catalogo = generar_catalogo_sintetico(semilla=2026)
+    indice = construir_indice({c: catalogo[c] for c in ("sintetica_1", "sintetica_2")})
+    for cancion in ("sintetica_3", "sintetica_4"):
+        x, fs = catalogo[cancion]
+        consulta, _ = extraer_fragmento(x, fs, 2.0, 3.5)
+        assert reconocer(consulta, fs, indice) is None
