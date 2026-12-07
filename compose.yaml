@@ -10,7 +10,12 @@ services:
       context: .
       target: runtime
     image: psi-lab:runtime
-    command: ["--salida", "/out/lab1"]
+    command:
+      - "--salida"
+      - "/out/lab1"
+      - "--catalogo-audio"
+      - "/app/data/musica"
+      - "--descargar-musica"
     volumes:
       - ./out:/out
       - ./informe:/app/informe
