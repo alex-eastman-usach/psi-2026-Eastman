@@ -1,5 +1,8 @@
+import csv
+
 import numpy as np
 import pytest
+from scipy.io import wavfile
 
 from psi_lab.lab1.caso_audio import (
     FS_AUDIO,
@@ -8,6 +11,7 @@ from psi_lab.lab1.caso_audio import (
     reconocer,
 )
 from psi_lab.lab1.datos import agregar_ruido_blanco, extraer_fragmento, generar_catalogo_sintetico
+from psi_lab.lab1.evaluacion_audio import CANCIONES_EXTERNAS, evaluar_catalogo_audio
 
 
 @pytest.fixture(scope="module", params=[2026, 743])
@@ -82,3 +86,35 @@ def test_no_reconoce_canciones_que_no_estan_en_el_indice():
         x, fs = catalogo[cancion]
         consulta, _ = extraer_fragmento(x, fs, 2.0, 3.5)
         assert reconocer(consulta, fs, indice) is None
+        
+
+def _leer_tabla(ruta):
+    with ruta.open(encoding="utf-8") as archivo:
+        return list(csv.DictReader(archivo))
+
+
+def test_flujo_b6(tmp_path):
+    # Guardamos canciones sinteticas como WAV para recorrer el mismo camino que la musica real
+    musica = tmp_path / "musica"
+    musica.mkdir()
+    canciones = generar_catalogo_sintetico(semilla=7, cantidad=30 + CANCIONES_EXTERNAS)
+    for cancion, (audio, fs) in canciones.items():
+        wavfile.write(musica / f"{cancion}.wav", fs, audio.astype(np.float32))
+
+    salida = tmp_path / "salida"
+    evaluar_catalogo_audio(musica, salida, cantidad=30, consultas_por_cancion=1)
+
+    tabla = _leer_tabla(salida / "tabla_audio_b6.csv")
+    assert len(tabla) == 9
+    for fila in tabla:
+        partes = ("aciertos", "canciones_incorrectas", "abstenciones")
+        assert sum(int(fila[p]) for p in partes) == int(fila["consultas"]) == 30
+        if fila["snr_db"] == "10" and fila["duracion_s"] in ("5", "10"):
+            assert float(fila["exactitud"]) == float(fila["inicio_correcto"]) == 1
+    sensibilidad = _leer_tabla(salida / "tabla_audio_b6_sensibilidad.csv")
+    elegida = [f for f in sensibilidad if f["razon_minima"] == "2.0"]
+    assert len(elegida) == 3
+    assert all(int(fila["falsos_positivos"]) == 0 for fila in elegida)
+    for figura in ("fig15_audio_b6.png", "fig16_audio_espectro_musica.png", "fig17_audio_constelacion_real.png"):
+        assert (salida / figura).stat().st_size > 0
+
