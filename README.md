@@ -182,8 +182,6 @@ y `n` entero positivo.
 El comando genera `fig8_respuestas_fir.png`, `tabla_filtros_fir.csv` y
 `fig9_chirp_filtrado_fir.png`.
 
-Consulta el [mínimo de la Actividad 1](informe/Checklist_ACT1.md) para los requisitos de entrega del repositorio.
-
 ## 4. Caso aplicado B · Mini-Shazam
 
 El mismo comando genera las figuras 10 a 14 y las tablas `tabla_audio_aliasing.csv`,
