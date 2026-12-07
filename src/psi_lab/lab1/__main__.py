@@ -15,8 +15,9 @@ from psi_lab.lab1.convolucion import (
     convolucion_directa,
     convolucion_fft,
 )
+from psi_lab.lab1.datos import descargar_fma
 from psi_lab.lab1.dft import espectro
-from psi_lab.lab1.evaluacion_audio import evaluar_catalogo_audio
+from psi_lab.lab1.evaluacion_audio import CANCIONES_EXTERNAS, evaluar_catalogo_audio
 from psi_lab.lab1.experimentos_audio import experimentos_audio
 from psi_lab.lab1.experimentos_fir import experimento_tarea4_fir
 from psi_lab.lab1.muestreo import frecuencia_alias, muestrear
@@ -255,14 +256,28 @@ def main(argv=None, *, fft_referencia=_fft_radix2, nombre_fft="fft_propia"):
     )
     parser.add_argument("-o", "--salida", default="out/lab1", help="Carpeta de salida")
     parser.add_argument("--catalogo-audio", type=Path, help="Carpeta con música para evaluar B6")
+    parser.add_argument(
+        "--descargar-musica",
+        action="store_true",
+        help="Descarga canciones de fma_small en --catalogo-audio si todavía no están",
+    )
     parser.add_argument("--cantidad-canciones", type=int, default=30, help="Tamaño del catálogo B6")
     parser.add_argument("--consultas-por-cancion", type=int, default=3, help="Consultas por duración")
     parser.add_argument("--semilla-audio", type=int, default=2026, help="Semilla de la evaluación B6")
     args = parser.parse_args(argv)
 
     dir_salida = Path(args.salida)
+    if args.descargar_musica and args.catalogo_audio is None:
+        parser.error("--descargar-musica requiere --catalogo-audio")
     if args.catalogo_audio is not None:
         try:
+            if args.descargar_musica:
+                # Bajamos canciones extra para usarlas como consultas fuera del catalogo
+                descargar_fma(
+                    args.catalogo_audio,
+                    cantidad=args.cantidad_canciones + CANCIONES_EXTERNAS,
+                    semilla=args.semilla_audio,
+                )
             evaluar_catalogo_audio(
                 args.catalogo_audio,
                 dir_salida,
