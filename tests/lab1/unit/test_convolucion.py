@@ -20,7 +20,7 @@ def test_convolucion_coincide_con_numpy(funcion_conv):
 
 @pytest.mark.parametrize("funcion_conv", [convolucion_directa, convolucion_fft])
 def test_convolucion_con_impulso_desplaza_senal(funcion_conv):
-    # Movemos el impulso para comprobar que la entrada se desplaza intata
+    # Movemos el impulso para comprobar que la entrada se desplaza intacta
     rng = np.random.default_rng(202)
     x = rng.normal(size=40)
     desplazamiento = 7
@@ -29,7 +29,7 @@ def test_convolucion_con_impulso_desplaza_senal(funcion_conv):
     h[desplazamiento] = 1.0
 
     y = funcion_conv(x, h)
-    # Miramos el prefjio para verificar que el desplazamiento deja ceros
+    # Miramos el prefijo para verificar que el desplazamiento deja ceros
     assert np.allclose(y[:desplazamiento], 0.0, atol=1e-12)
     assert np.allclose(y[desplazamiento : desplazamiento + x.size], x, atol=1e-10)
     assert np.allclose(y[desplazamiento + x.size :], 0.0, atol=1e-12)
@@ -37,7 +37,7 @@ def test_convolucion_con_impulso_desplaza_senal(funcion_conv):
 
 @pytest.mark.parametrize("funcion_conv", [convolucion_directa, convolucion_fft])
 def test_convolucion_es_conmutativa(funcion_conv):
-    # Intercambiamos las entradas para ver si el orden cambia el resultdao
+    # Intercambiamos las entradas para ver si el orden cambia el resultado
     rng = np.random.default_rng(303)
     x = rng.normal(size=53)
     h = rng.normal(size=19)

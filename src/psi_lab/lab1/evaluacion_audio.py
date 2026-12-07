@@ -48,7 +48,7 @@ def seleccionar_catalogo(directorio, cantidad, rng):
     rutas = _listar_audio(directorio)
     if len(rutas) < cantidad:
         raise ValueError(f"Se necesitan {cantidad} canciones y solo se encontraron {len(rutas)}.")
-    # Ordenamos antes de sortear para que la semila funcione igual en otra maquina
+    # Ordenamos antes de sortear para que la semilla funcione igual en otra maquina
     seleccion = sorted(rng.choice(rutas, size=cantidad, replace=False).tolist())
     return {identificador: Path(directorio) / identificador for identificador in seleccion}
 
@@ -71,7 +71,7 @@ def _leer_cancion(identificador, ruta):
 
 def _fragmento_aleatorio(audio, fs, duracion, rng):
     largo = duracion * fs
-    # Reintentamos en los silensios porque el SNR necesita energia en el fragmento
+    # Reintentamos en los silencios porque el SNR necesita energia en el fragmento
     for _ in range(64):
         inicio = int(rng.integers(audio.size - largo + 1))
         fragmento = audio[inicio : inicio + largo]
@@ -86,7 +86,7 @@ def _evaluar_consultas(canciones, indice, consultas_por_cancion, rng, en_catalog
         audio, fs = _leer_cancion(cancion, ruta)
         for duracion, numero in product(DURACIONES, range(1, consultas_por_cancion + 1)):
             fragmento, inicio = _fragmento_aleatorio(audio, fs, duracion, rng)
-            # Reusamos el mismo ruido a distinta escala para comparar el efeto del SNR
+            # Reusamos el mismo ruido a distinta escala para comparar el efecto del SNR
             semilla_ruido = int(rng.integers(2**32))
             for snr in NIVELES_SNR:
                 consulta = agregar_ruido_blanco(fragmento, snr, semilla_ruido)
@@ -135,7 +135,7 @@ def resumir_evaluacion(detalles, razon_minima=RAZON_ELEGIDA):
         incorrectas = len(grupo) - len(errores) - abstenciones
         # Contamos aparte los aciertos cuyo inicio cae a menos de 0,1 s del real
         correctos = sum(error <= ERROR_INICIO_CORRECTO_S for error in errores)
-        # Medimos el desfaze solo cuando acertamos porque otra cancion tiene otro origen
+        # Medimos el desfase solo cuando acertamos porque otra cancion tiene otro origen
         filas.append((
             duracion, snr, len(grupo), len(errores), incorrectas, abstenciones,
             len(errores) / len(grupo) if grupo else None,
@@ -259,7 +259,7 @@ def evaluar_catalogo_audio(directorio, salida, *, cantidad=30, consultas_por_can
     catalogo = seleccionar_catalogo(directorio, cantidad, rng)
     externas = seleccionar_externas(directorio, catalogo)
     print(f"\n--- Caso B6: indexando {len(catalogo)} canciones ({len(externas)} externas) ---")
-    # Leemos una cancion a la vez para evitar cargar todo el audio junto en memroia
+    # Leemos una cancion a la vez para evitar cargar todo el audio junto en memoria
     indice = indexar_canciones(
         (cancion, _leer_cancion(cancion, ruta)) for cancion, ruta in catalogo.items()
     )

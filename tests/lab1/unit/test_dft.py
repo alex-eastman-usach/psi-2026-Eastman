@@ -5,7 +5,7 @@ from psi_lab.lab1.dft import dft, espectro, idft
 
 
 def test_dft_coincide_con_numpy_fft():
-    # Comparamos señales reales y complejas para pillar errores de singo o escala
+    # Comparamos señales reales y complejas para pillar errores de signo o escala
     rng = np.random.default_rng(42)
     for n in (16, 37, 64):
         x = rng.normal(size=n) + 1j * rng.normal(size=n)
@@ -33,7 +33,7 @@ def test_simetria_conjugada_senal_real(n):
 
 @pytest.mark.parametrize("compleja", [False, True])
 def test_teorema_de_parseval(compleja):
-    # Comparamos la energia en ambos dominios con la escalla que usa la inverza
+    # Comparamos la energia en ambos dominios con la escala que usa la inversa
     rng = np.random.default_rng(99)
     x = rng.normal(loc=0.5, scale=2.0, size=64)
     if compleja:
@@ -54,7 +54,7 @@ def test_espectro_recupera_amplitud_del_tono_coherente(ventana, factor):
 
     assert freqs.size == amp.size == (n * factor) // 2 + 1
     assert freqs[np.argmax(amp)] == pytest.approx(20)
-    # Damos margen para la contribucion chica de la imagen de frecuensia negativa
+    # Damos margen para la contribucion chica de la imagen de frecuencia negativa
     assert amp.max() == pytest.approx(2.5, rel=1e-5)
 
 

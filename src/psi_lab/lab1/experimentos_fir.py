@@ -39,7 +39,7 @@ def _caracterizar_pasabajos(dir_salida, fs, fc):
             db = amplitud_db(abs(H))
             limites = _limites_transicion(freqs, db, fc)
             ancho = None if limites is None else limites[1] - limites[0]
-            # Cambiamos el singo para expresar la perdia de ganancia como atenuacion positiva
+            # Cambiamos el signo para expresar la perdida de ganancia como atenuacion positiva
             atenuacion = -np.max(db[freqs >= inicio_rechazo])
             filas.append([ventana, largo, fc, ancho, atenuacion])
             ax.plot(freqs, db, label=etiqueta)
@@ -68,7 +68,7 @@ def _graficar_chirp(dir_salida, fs, fc):
     f_final = fs / 2
     tasa = f_final / duracion
     t = np.arange(round(fs * duracion)) / fs
-    # Integramos la frecuensia para que la fase siga un chirp que parte en cero
+    # Integramos la frecuencia para que la fase siga un chirp que parte en cero
     x = np.cos(2 * np.pi * (tasa * t**2 / 2))
     h = fir_pasabajos(fc, fs, 101, "hamming")
     y = filtrar(x, h)

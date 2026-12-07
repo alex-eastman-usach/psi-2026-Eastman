@@ -53,13 +53,13 @@ def experimento_tarea1_aliasing(dir_salida):
         filas,
     )
 
-    # Muestreamos fino para dibujar las dos ondas entre las muestras compartdias
+    # Muestreamos fino para dibujar las dos ondas entre las muestras compartidas
     t_fino, x1_fino = muestrear(crear_coseno(3.0), fs=1000.0, duracion=1.0)
     _, x2_fino = muestrear(crear_coseno(7.0), fs=1000.0, duracion=1.0)
     t_disc, x1_disc = muestrear(crear_coseno(3.0), fs=fs, duracion=1.0)
     _, x2_disc = muestrear(crear_coseno(7.0), fs=fs, duracion=1.0)
 
-    # Ponemos tiempo y espetro juntos para ver el mismo alias de dos formas
+    # Ponemos tiempo y espectro juntos para ver el mismo alias de dos formas
     fig = Figure(figsize=(8, 6))
     ax_t, ax_f = fig.subplots(2, 1)
 
@@ -103,7 +103,7 @@ def experimento_tarea2_dft(dir_salida, fft_referencia=_fft_radix2, nombre_fft="f
         zip(tamanos_n, tiempos_dft, tiempos_fft),
     )
 
-    # Ajustamos los tamanos mayores para reducir el peso del cosot fijo
+    # Ajustamos los tamanos mayores para reducir el peso del costo fijo
     eje_log = np.log10(tamanos_n[3:])
     pendiente_dft, _ = np.polyfit(eje_log, np.log10(tiempos_dft[3:]), 1)
     pendiente_fft, _ = np.polyfit(eje_log, np.log10(tiempos_fft[3:]), 1)
@@ -120,7 +120,7 @@ def experimento_tarea2_dft(dir_salida, fft_referencia=_fft_radix2, nombre_fft="f
     fig_t.tight_layout()
     fig_t.savefig(dir_salida / "fig2_complejidad_dft.png", dpi=120)
 
-    # Cambiamos la durasion para ver cuando aparece un valle entre los tonos
+    # Cambiamos la duracion para ver cuando aparece un valle entre los tonos
     fs = 1000.0
     duraciones = [0.25, 0.5, 1.0, 2.0]
     # Tomamos prefijos del mismo registro para que solo cambie el tiempo de observacion
@@ -143,7 +143,7 @@ def experimento_tarea2_dft(dir_salida, fft_referencia=_fft_radix2, nombre_fft="f
     fig_res.tight_layout()
     fig_res.savefig(dir_salida / "fig3_resolucion_espectral.png", dpi=120)
 
-    # Agregamos ceros al mismo rejistro para aislar el efecto sobre la grilla
+    # Agregamos ceros al mismo registro para aislar el efecto sobre la grilla
     x_corto = registro[:round(fs * duraciones[0])]
     freqs_sin, amp_sin = espectro(x_corto, fs=fs, ventana="rect", nfft=None)
     freqs_pad, amp_pad = espectro(x_corto, fs=fs, ventana="rect", nfft=8 * x_corto.size)
@@ -160,7 +160,7 @@ def experimento_tarea2_dft(dir_salida, fft_referencia=_fft_radix2, nombre_fft="f
     fig_pad.savefig(dir_salida / "fig4_relleno_ceros.png", dpi=120)
 
     # Cortamos el tono fuerte a mitad de ciclo para provocar fuga y ver
-    # si la vetana deja distinguir el tono debil
+    # si la ventana deja distinguir el tono debil
     _, x_fuga = muestrear(
         lambda t: np.cos(2 * np.pi * 50.0 * t) + 1e-3 * np.cos(2 * np.pi * 80.0 * t),
         fs=fs,
@@ -187,9 +187,9 @@ def experimento_tarea2_dft(dir_salida, fft_referencia=_fft_radix2, nombre_fft="f
 
 def experimento_tarea3_convolucion(dir_salida):
     """Tarea 3: convolucion circular vs lineal y comparacion de tiempos."""
-    # Dejamos una cola fuera del perido para que se vea como vuelve al principio
+    # Dejamos una cola fuera del periodo para que se vea como vuelve al principio
     x = np.zeros(64)
-    x[10:55] = 1.0
+    x[:60] = 1.0
     h = 0.85 ** np.arange(25)
 
     y_lineal = convolucion_fft(x, h)
@@ -206,7 +206,7 @@ def experimento_tarea3_convolucion(dir_salida):
     fig_c.tight_layout()
     fig_c.savefig(dir_salida / "fig6_convolucion_circular_vs_lineal.png", dpi=120)
 
-    # Fijamos el largo de la entrada para comparar solo el efeto del filtro
+    # Fijamos el largo de la entrada para comparar solo el efecto del filtro
     rng = np.random.default_rng(0)
     x_larga = rng.normal(size=4096)
     largos_h = [4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048]

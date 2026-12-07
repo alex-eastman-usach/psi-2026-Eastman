@@ -16,14 +16,14 @@ def _fft_radix2(x, inversa=False):
         return x_arr.copy()
 
     # Invertimos el orden de los ejes binarios para agrupar las muestras
-    # que van juntas en la primera etpaa de mariposas
+    # que van juntas en la primera etapa de mariposas
     p = round(float(np.log2(m)))
     if (1 << p) != m:
         raise ValueError("El largo para _fft_radix2 debe ser potencia de 2.")
 
     x_work = x_arr.reshape((2,) * p).T.copy().ravel()
 
-    # Unimos dos transfomadas chicas por etapa hasta completar el largo original
+    # Unimos dos transformadas chicas por etapa hasta completar el largo original
     signo = 2j if inversa else -2j
     m_etapa = 2
     while m_etapa <= m:
@@ -45,7 +45,7 @@ def _fft_radix2(x, inversa=False):
 def convolucion_directa(x, h):
     """Convolucion lineal completa (largo len(x) + len(h) - 1), por definicion."""
     # Pensamos la suma como copias desplazadas de la entrada
-    # para multiplicar cada copia entera por un solo coeficente
+    # para multiplicar cada copia entera por un solo coeficiente
     x_arr = np.asarray(x, dtype=float)
     h_arr = np.asarray(h, dtype=float)
     n_x = x_arr.size
@@ -66,7 +66,7 @@ def convolucion_directa(x, h):
 def convolucion_fft(x, h):
     """Misma convolucion lineal, via el teorema de la convolucion."""
     # Rellenamos ambos arreglos hasta cubrir el largo lineal
-    # para evitar que la cola vuelva al inicio por la periodisidad de la DFT
+    # para evitar que la cola vuelva al inicio por la periodicidad de la DFT
     x_arr = np.asarray(x, dtype=float)
     h_arr = np.asarray(h, dtype=float)
     n_x = x_arr.size

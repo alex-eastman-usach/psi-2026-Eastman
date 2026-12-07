@@ -26,7 +26,7 @@ def leer_audio(ruta):
     if ffmpeg is None:
         raise RuntimeError("Instala FFmpeg para leer audio comprimido o usa archivos WAV.")
 
-    # Decodificamos a PCM temporal para conserbar la tasa y los canales originales
+    # Decodificamos a PCM temporal para conservar la tasa y los canales originales
     with TemporaryDirectory() as carpeta:
         wav = Path(carpeta) / "audio.wav"
         proceso = subprocess.run(

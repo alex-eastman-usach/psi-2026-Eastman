@@ -48,15 +48,15 @@ def _obtener_ventana(n, nombre):
     if n <= 1:
         return np.ones(n, dtype=float)
 
-    # Dividimos por N menos uno para que los dos extremos queden a la misma alturra
+    # Dividimos por N menos uno para que los dos extremos queden a la misma altura
     idx = np.arange(n, dtype=float)
     fase = 2.0 * np.pi * idx / (n - 1)
 
     if nombre_limpio == "rect":
-        # Dejamos un corte brusco para ver cuanta fuga dejan los lobulos laterlaes
+        # Dejamos un corte brusco para ver cuanta fuga dejan los lobulos laterales
         return np.ones(n, dtype=float)
     if nombre_limpio == "hann":
-        # Bajamos a cero en los bordes para que los lobulos laterlaes pierdan fuerza
+        # Bajamos a cero en los bordes para que los lobulos laterales pierdan fuerza
         return 0.5 - 0.5 * np.cos(fase)
     return 0.54 - 0.46 * np.cos(fase)
 

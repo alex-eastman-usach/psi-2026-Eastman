@@ -6,7 +6,7 @@ from psi_lab.lab1.muestreo import frecuencia_alias, muestrear
 
 
 def test_muestrear_largo_y_valores():
-    # Revisamos largo y paso para detectar un extemro extra en el eje
+    # Revisamos largo y paso para detectar un extremo extra en el eje
     fs = 100.0
     duracion = 1.5
     t, x = muestrear(lambda t: np.cos(2 * np.pi * 5.0 * t), fs=fs, duracion=duracion)
@@ -65,7 +65,7 @@ def test_frecuencia_alias_casos_teoricos(f, fs, esperado):
 
 
 def test_dos_frecuencias_producen_mismas_muestras():
-    # Comparamos dos cosenos para mostrar que la frecuensia original se pierde
+    # Comparamos dos cosenos para mostrar que la frecuencia original se pierde
     fs = 10.0
     duracion = 1.0
     _, x1 = muestrear(lambda t: np.cos(2 * np.pi * 3.0 * t), fs=fs, duracion=duracion)
@@ -92,7 +92,7 @@ def test_pico_espectro_cae_en_frecuencia_alias_aleatoria():
         f_pico = freqs[np.argmax(amp)]
         f_predicha = frecuencia_alias(f, fs)
         df = fs / x.size
-        # Damos un bin de margen porque la fuga puede mover el maxmio observado
+        # Damos un bin de margen porque la fuga puede mover el maximo observado
         assert abs(f_pico - f_predicha) <= df
 
 

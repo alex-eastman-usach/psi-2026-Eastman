@@ -38,12 +38,12 @@ def frecuencia_alias(f, fs):
     f = np.asarray(f)
     if f.dtype.kind not in "iuf" or not np.all(np.isfinite(f)):
         raise ValueError("f debe contener frecuencias reales finitas.")
-    # Llevamos la frecuensia al primer periodo porque un multiplo de la tasa
+    # Llevamos la frecuencia al primer periodo porque un multiplo de la tasa
     # completa vueltas enteras entre muestras
     r = np.mod(np.abs(f.astype(float)), fs)
 
-    # Reflejamos el residuo sobre Nyquist para recuperar la frecuensia aparente
-    # que vemos en el lado positibo del espectro
+    # Reflejamos el residuo sobre Nyquist para recuperar la frecuencia aparente
+    # que vemos en el lado positivo del espectro
     f_aparente = np.where(r > fs / 2.0, fs - r, r)
 
     if np.ndim(f) == 0:

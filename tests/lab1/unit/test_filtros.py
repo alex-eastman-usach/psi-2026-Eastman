@@ -40,7 +40,7 @@ def test_ganancia_en_bandas_alejadas_de_la_transicion(disenar, cortes, paso, rec
     np.testing.assert_allclose(h, h[::-1], rtol=0, atol=1e-12)
     for f_min, f_max in paso:
         magnitud = np.abs(H[(freqs >= f_min) & (freqs <= f_max)])
-        # Damos margen al rizdo para separar las variaciones normales de un error de ganancia
+        # Damos margen al rizado para separar las variaciones normales de un error de ganancia
         np.testing.assert_allclose(magnitud, 1, rtol=0, atol=0.01)
     for f_min, f_max in rechazo:
         magnitud = np.abs(H[(freqs >= f_min) & (freqs <= f_max)])
@@ -57,7 +57,7 @@ def test_pasaaltos_rechaza_dc():
 def test_respuesta_compleja_coincide_con_fft_de_referencia(n):
     h = np.array([0.5, -0.25 + 0.2j, 0.1, 0.3])
     freqs, H = respuesta_frecuencia(h, FS, n=n)
-    # Tomamos un bin por medio para comparar la misma girlla aun con pocos puntos
+    # Tomamos un bin por medio para comparar la misma grilla aun con pocos puntos
     largo_fft = 4 * (n - 1)
     referencia = np.fft.fft(h, n=largo_fft)[: largo_fft // 2 + 1 : 2]
 
