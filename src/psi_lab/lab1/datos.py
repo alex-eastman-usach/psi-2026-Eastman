@@ -1,15 +1,11 @@
 """Descarga y lectura de música y generación reproducible de señales de prueba."""
 
-# Estas dependencias pertenecen a la preparación del módulo para la preparación del catálogo y las consultas.
 import hashlib
 import io
-# Estas dependencias pertenecen a la preparación del módulo para la preparación del catálogo y las consultas.
 import shutil
 import subprocess
-# Estas dependencias pertenecen a la preparación del módulo para la preparación del catálogo y las consultas.
 import urllib.request
 import zipfile
-# Las rutas se componen con Path para usar los mismos archivos en Windows y Linux.
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 

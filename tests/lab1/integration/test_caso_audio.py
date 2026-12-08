@@ -1,19 +1,15 @@
 import csv
 
-# Las rutinas numéricas permiten trabajar con señales completas y comparar sus resultados.
 import numpy as np
 import pytest
-# Las rutinas numéricas permiten trabajar con señales completas y comparar sus resultados.
 from scipy.io import wavfile
 
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1.caso_audio import (
     FS_AUDIO,
     SALTO_AUDIO,
     construir_indice,
     reconocer,
 )
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1.datos import agregar_ruido_blanco, extraer_fragmento, generar_catalogo_sintetico
 from psi_lab.lab1.evaluacion_audio import CANCIONES_EXTERNAS, evaluar_catalogo_audio
 

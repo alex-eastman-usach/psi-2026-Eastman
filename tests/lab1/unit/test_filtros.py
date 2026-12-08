@@ -1,7 +1,6 @@
 import numpy as np
 import pytest
 
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1 import (
     filtrar,
     fir_pasaaltos,

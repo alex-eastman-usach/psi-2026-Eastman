@@ -2,7 +2,6 @@ from itertools import product
 
 import numpy as np
 
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1.evaluacion_audio import (
     DURACIONES,
     NIVELES_SNR,

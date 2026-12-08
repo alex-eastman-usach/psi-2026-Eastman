@@ -6,23 +6,18 @@ from pathlib import Path
 import numpy as np
 from matplotlib.figure import Figure
 
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1._benchmarks import mediana_tiempo, medir_transformadas
 from psi_lab.lab1._resultados import amplitud_db, guardar_csv
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1.convolucion import (
     _fft_radix2,
     convolucion_circular_fft,
     convolucion_directa,
     convolucion_fft,
 )
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1.datos import descargar_fma
 from psi_lab.lab1.dft import espectro
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1.evaluacion_audio import CANCIONES_EXTERNAS, evaluar_catalogo_audio
 from psi_lab.lab1.experimentos_audio import experimentos_audio
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1.experimentos_fir import experimento_tarea4_fir
 from psi_lab.lab1.muestreo import frecuencia_alias, muestrear
 

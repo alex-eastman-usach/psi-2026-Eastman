@@ -1,24 +1,17 @@
 """Preprocesamiento, huellas acústicas y reconocimiento del caso de audio."""
 
-# Estas dependencias pertenecen a la preparación del módulo para la huella y la decisión del reconocedor.
 from bisect import bisect_left, bisect_right
 from collections import Counter
-# Estas dependencias pertenecen a la preparación del módulo para la huella y la decisión del reconocedor.
 from dataclasses import dataclass
 from itertools import groupby, islice
-# Estas dependencias pertenecen a la preparación del módulo para la huella y la decisión del reconocedor.
 from math import ceil, gcd
 
-# Las rutinas numéricas permiten trabajar con señales completas y comparar sus resultados.
 import numpy as np
 from scipy.ndimage import label, maximum_filter
-# Las rutinas numéricas permiten trabajar con señales completas y comparar sus resultados.
 from scipy.signal import resample_poly
 
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1.dft import _obtener_ventana
 from psi_lab.lab1.filtros import _entero_positivo, filtrar, fir_pasabajos
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1.muestreo import _validar_fs
 
 # La tasa común fija la escala temporal y espectral de todas las huellas, incluido el índice.

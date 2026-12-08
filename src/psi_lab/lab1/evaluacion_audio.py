@@ -6,7 +6,6 @@ from pathlib import Path
 import numpy as np
 from matplotlib.figure import Figure
 
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1._resultados import amplitud_db, guardar_csv
 from psi_lab.lab1.caso_audio import (
     FS_AUDIO,
@@ -19,7 +18,6 @@ from psi_lab.lab1.caso_audio import (
     stft,
     votar_desfases,
 )
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1.datos import FORMATOS_AUDIO, agregar_ruido_blanco, leer_audio
 from psi_lab.lab1.experimentos_audio import _dibujar_espectrograma
 

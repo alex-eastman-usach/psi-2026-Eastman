@@ -3,7 +3,6 @@
 import numpy as np
 from matplotlib.figure import Figure
 
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1._resultados import amplitud_db, guardar_csv
 from psi_lab.lab1.caso_audio import (
     FS_AUDIO,
@@ -18,10 +17,8 @@ from psi_lab.lab1.caso_audio import (
     stft,
     votar_desfases,
 )
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1.datos import agregar_ruido_blanco, extraer_fragmento, generar_catalogo_sintetico
 from psi_lab.lab1.dft import _amplitud_unilateral
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1.filtros import respuesta_frecuencia
 from psi_lab.lab1.muestreo import frecuencia_alias
 

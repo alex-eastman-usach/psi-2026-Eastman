@@ -1,7 +1,6 @@
 import numpy as np
 import pytest
 
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1.caso_audio import (
     convertir_mono,
     decidir,
@@ -12,7 +11,6 @@ from psi_lab.lab1.caso_audio import (
     stft,
     votar_desfases,
 )
-# Se reutilizan componentes del laboratorio para mantener las mismas convenciones de cálculo.
 from psi_lab.lab1.muestreo import frecuencia_alias
 
 

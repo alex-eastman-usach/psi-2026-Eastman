@@ -1,13 +1,9 @@
-# Estas dependencias pertenecen a la preparación del módulo para la reproducibilidad y la integridad de las pistas.
 import hashlib
 import io
-# Estas dependencias pertenecen a la preparación del módulo para la reproducibilidad y la integridad de las pistas.
 import zipfile
 
-# Las rutinas numéricas permiten trabajar con señales completas y comparar sus resultados.
 import numpy as np
 import pytest
-# Las rutinas numéricas permiten trabajar con señales completas y comparar sus resultados.
 from scipy.io import wavfile
 
 from psi_lab.lab1 import datos
