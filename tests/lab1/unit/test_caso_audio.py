@@ -28,6 +28,7 @@ def test_mono_y_tasa_objetivo_conservan_las_muestras():
     ("x", "esperado"),
     [
         (np.array([-32768, 0, 16384], dtype=np.int16), [-1, 0, 0.5]),
+        # En uint8 el silencio es 128
         (np.array([0, 128, 192], dtype=np.uint8), [-1, 0, 0.5]),
     ],
 )
@@ -207,6 +208,7 @@ def test_decidir_exige_superar_a_la_cancion_rival():
 
 
 def test_decidir_ignora_desfases_negativos_y_desempata_por_el_menor():
+    # El desfase -1 tiene mas votos pero se ignora; entre 10 y 12 gana el menor
     histograma = {("a", 12): 3, ("a", 10): 3, ("a", -1): 9, ("b", 4): 1}
     resultado = decidir(histograma)
     assert (resultado.cancion, resultado.desfase_tramas, resultado.votos) == ("a", 10, 3)

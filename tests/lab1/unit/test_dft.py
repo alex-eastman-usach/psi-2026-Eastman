@@ -101,6 +101,7 @@ def test_espectro_rechaza_fs_y_ventanas_invalidas():
         espectro([1], 0)
     with pytest.raises(ValueError, match="ventana"):
         espectro([1], 8, "triangular")
+    # Hann de 2 muestras vale [0, 0] y no se puede calibrar
     with pytest.raises(ValueError, match="ganancia coherente"):
         espectro([1, 2], 8, "hann")
 
@@ -114,5 +115,6 @@ def test_transformadas_vacias_unitarias_y_unidimensionales(transformada):
 
 
 def test_dft_por_bloques_coincide_con_referencia():
+    # Con 1025 muestras caben 1023 filas por bloque, asi que se usan dos bloques
     x = np.random.default_rng(51).normal(size=1025)
     np.testing.assert_allclose(dft(x), np.fft.fft(x), rtol=0, atol=1e-9)

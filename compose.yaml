@@ -18,5 +18,4 @@ services:
       - "--descargar-musica"
     volumes:
       - ./out:/out
-      - ./informe:/app/informe
       - ./data:/app/data

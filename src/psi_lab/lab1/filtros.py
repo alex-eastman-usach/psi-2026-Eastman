@@ -7,16 +7,29 @@ import numpy as np
 from psi_lab.lab1.convolucion import convolucion_directa
 from psi_lab.lab1.dft import _obtener_ventana
 
-
+""" Revisa que valor sea un entero mayor o igual a 1
+    Entradas:
+        valor: numero a revisar
+        nombre: nombre del parametro para el mensaje de error
+    Salidas:
+        valor como int (ValueError si no es un entero positivo)
+"""
 def _entero_positivo(valor, nombre):
     if isinstance(valor, bool) or not isinstance(valor, Integral) or valor < 1:
         raise ValueError(f"{nombre} debe ser un entero positivo.")
     return int(valor)
 
-
+""" Revisa que valor sea un numero real finito
+    Entradas:
+        valor: numero a revisar
+        nombre: nombre del parametro para el mensaje de error
+    Salidas:
+        valor como float (TypeError o ValueError si no cumple)
+"""
 def _real_finito(valor, nombre):
     if isinstance(valor, bool) or not isinstance(valor, Real):
         raise TypeError(f"{nombre} debe ser un número real.")
+    # Un entero enorme no cabe en float y float() lanza OverflowError
     try:
         valor = float(valor)
     except OverflowError as error:
@@ -25,14 +38,26 @@ def _real_finito(valor, nombre):
         raise ValueError(f"{nombre} debe ser un número real finito.")
     return valor
 
-
+""" Revisa fs y calcula su frecuencia de Nyquist
+    Entradas:
+        fs: frecuencia de muestreo en Hz
+    Salidas:
+        fs / 2 como float
+"""
 def _nyquist(fs):
     nyquist = _real_finito(fs, "fs") / 2
     if nyquist <= 0:
         raise ValueError("fs debe ser positiva y su frecuencia de Nyquist debe ser representable.")
     return nyquist
 
-
+""" Convierte valores en un arreglo 1D con valores finitos
+    Entradas:
+        valores: lista o arreglo
+        nombre: nombre del parametro para el mensaje de error
+        complejo: True para aceptar valores complejos
+    Salidas:
+        arreglo 1D float (complex si complejo es True)
+"""
 def _vector(valores, nombre, *, complejo=False):
     arreglo = np.asarray(valores)
     if arreglo.ndim != 1:
@@ -44,9 +69,16 @@ def _vector(valores, nombre, *, complejo=False):
         raise ValueError(f"{nombre} debe contener valores finitos.")
     return arreglo
 
-
+""" Diseña un FIR simetrico de corte fc (Hz), con ganancia unitaria en DC
+    Entradas:
+        fc: frecuencia de corte en Hz, entre 0 y fs/2
+        fs: frecuencia de muestreo en Hz
+        n_coef: cantidad de coeficientes
+        ventana: 'rect', 'hann' o 'hamming'
+    Salidas:
+        arreglo h de n_coef coeficientes, simetrico y con suma 1
+"""
 def fir_pasabajos(fc, fs, n_coef, ventana="hamming"):
-    """Diseña un FIR simétrico de corte fc (Hz), con ganancia unitaria en DC."""
     nyquist = _nyquist(fs)
     fc = _real_finito(fc, "fc")
     n_coef = _entero_positivo(n_coef, "n_coef")
@@ -55,6 +87,7 @@ def fir_pasabajos(fc, fs, n_coef, ventana="hamming"):
     if not isinstance(ventana, str) or ventana.strip().lower() not in ("rect", "hann", "hamming"):
         raise ValueError("ventana debe ser 'rect', 'hann' o 'hamming'.")
 
+    # Centramos el indice en (n_coef - 1) / 2 para que el filtro sea simetrico (fase lineal)
     indice_centrado = np.arange(n_coef) - (n_coef - 1) / 2
     corte_relativo = fc / nyquist
     h = corte_relativo * np.sinc(corte_relativo * indice_centrado)
@@ -65,40 +98,75 @@ def fir_pasabajos(fc, fs, n_coef, ventana="hamming"):
         raise ValueError("El filtro enventanado carece de una ganancia normalizable en DC.")
     return h / ganancia_dc
 
-
+""" Invierte un FIR restandolo de un impulso centrado (pasabajos a pasaaltos)
+    Entradas:
+        h: coeficientes del filtro, de largo impar
+    Salidas:
+        arreglo del mismo largo con el filtro complementario
+"""
 def _complemento(h):
     # Pedimos un centro entero para que el impulso quede alineado con el filtro
     if h.size % 2 == 0:
         raise ValueError("La inversión espectral por impulso centrado requiere n_coef impar.")
+    # delta[n - M] - h: cambiamos el signo y sumamos 1 en el centro
     complemento = -h
     complemento[h.size // 2] += 1.0
     return complemento
 
-
+""" Diseña un FIR pasaaltos por inversion espectral, con n_coef impar
+    Entradas:
+        fc: frecuencia de corte en Hz, entre 0 y fs/2
+        fs: frecuencia de muestreo en Hz
+        n_coef: cantidad de coeficientes, impar
+        ventana: 'rect', 'hann' o 'hamming'
+    Salidas:
+        arreglo h de n_coef coeficientes
+"""
 def fir_pasaaltos(fc, fs, n_coef, ventana="hamming"):
-    """Diseña un FIR pasaaltos por inversión espectral, con n_coef impar."""
     return _complemento(fir_pasabajos(fc, fs, n_coef, ventana))
 
-
+""" Diseña un FIR pasabanda entre f1 y f2 (Hz) por diferencia de pasabajos
+    Entradas:
+        f1: borde inferior de la banda en Hz
+        f2: borde superior de la banda en Hz, mayor que f1
+        fs: frecuencia de muestreo en Hz
+        n_coef: cantidad de coeficientes
+        ventana: 'rect', 'hann' o 'hamming'
+    Salidas:
+        arreglo h de n_coef coeficientes
+"""
 def fir_pasabanda(f1, f2, fs, n_coef, ventana="hamming"):
-    """Diseña un FIR pasabanda entre f1 y f2 (Hz) por diferencia de pasabajos."""
     f1 = _real_finito(f1, "f1")
     f2 = _real_finito(f2, "f2")
     if f1 >= f2:
         raise ValueError("f1 debe ser menor que f2.")
     return fir_pasabajos(f2, fs, n_coef, ventana) - fir_pasabajos(f1, fs, n_coef, ventana)
 
-
+""" Diseña un FIR rechazabanda por complemento del pasabanda, con n_coef impar
+    Entradas:
+        f1: borde inferior de la banda rechazada en Hz
+        f2: borde superior de la banda rechazada en Hz, mayor que f1
+        fs: frecuencia de muestreo en Hz
+        n_coef: cantidad de coeficientes, impar
+        ventana: 'rect', 'hann' o 'hamming'
+    Salidas:
+        arreglo h de n_coef coeficientes
+"""
 def fir_rechazabanda(f1, f2, fs, n_coef, ventana="hamming"):
-    """Diseña un FIR rechazabanda por complemento del pasabanda, con n_coef impar."""
     return _complemento(fir_pasabanda(f1, f2, fs, n_coef, ventana))
 
+""" Devuelve n frecuencias de 0 a fs/2 (Hz), inclusive, y la DTFT compleja
+    Con n=1 evalua solo DC. Todos los coeficientes de h intervienen para cualquier n.
 
+    Entradas:
+        h: coeficientes del filtro (reales o complejos)
+        fs: frecuencia de muestreo en Hz
+        n: cantidad de frecuencias a evaluar
+    Salidas:
+        freqs: n frecuencias de 0 a fs/2 en Hz
+        H: respuesta compleja del filtro en esas frecuencias
+"""
 def respuesta_frecuencia(h, fs, n=4096):
-    """Devuelve n frecuencias de 0 a fs/2 (Hz), inclusive, y la DTFT compleja.
-
-    Con n=1 evalúa solo DC. Todos los coeficientes de h intervienen para cualquier n.
-    """
     nyquist = _nyquist(fs)
     n = _entero_positivo(n, "n")
     h = _vector(h, "h", complejo=True)
@@ -114,13 +182,17 @@ def respuesta_frecuencia(h, fs, n=4096):
         respuesta += coeficiente
     return nyquist * fraccion, respuesta
 
+""" Filtra x y recorta la convolucion completa al centro de h, de largo impar
+    Compensa (len(h)-1)/2 muestras para filtros simetricos. Fuera del intervalo
+    observado, la convolucion supone que x vale cero.
 
+    Entradas:
+        x: senal 1D
+        h: coeficientes del FIR, de largo impar
+    Salidas:
+        arreglo float del mismo largo que x, sin el retardo del filtro
+"""
 def filtrar(x, h):
-    """Filtra x y recorta la convolución completa al centro de h, de largo impar.
-
-    Compensa (len(h)-1)/2 muestras para filtros simétricos. Fuera del intervalo
-    observado, la convolución supone que x vale cero.
-    """
     x = _vector(x, "x")
     h = _vector(h, "h")
     if h.size == 0 or h.size % 2 == 0:

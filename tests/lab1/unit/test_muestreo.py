@@ -15,14 +15,14 @@ def test_muestrear_largo_y_valores():
     assert t[1] - t[0] == pytest.approx(1.0 / fs)
     assert x[0] == pytest.approx(1.0)
 
-
+# 0.25 * 10 = 2.5 y 0.35 * 10 = 3.5 son empates: round los lleva al par (2 y 4)
 @pytest.mark.parametrize(("duracion", "n"), [(0, 0), (0.14, 1), (0.25, 2), (0.35, 4)])
 def test_muestreo_redondea_al_par_en_empates(duracion, n):
     t, x = muestrear(np.ones_like, fs=10, duracion=duracion)
     np.testing.assert_array_equal(t, np.arange(n) / 10)
     np.testing.assert_array_equal(x, np.ones(n))
 
-
+# Cero, negativa, infinita, NaN, compleja y lista no son tasas validas
 @pytest.mark.parametrize("fs", [0, -10, np.inf, np.nan, 10j, [10]])
 def test_muestreo_y_alias_rechazan_fs_invalida(fs):
     with pytest.raises(ValueError, match="fs"):

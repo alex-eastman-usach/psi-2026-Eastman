@@ -6,17 +6,31 @@ import numpy as np
 
 from psi_lab.lab1.muestreo import _validar_fs
 
-
+""" DFT por definicion, O(N^2): X[k] = sum_n x[n] exp(-2j pi k n / N).
+    Entradas:
+        x: señal 1D real o compleja de largo N
+    Salidas:
+        arreglo complejo X de largo N
+"""
 def dft(x):
-    """DFT por definicion, O(N^2): X[k] = sum_n x[n] exp(-2j pi k n / N)."""
     return _transformada_por_definicion(x, inversa=False)
 
-
+""" DFT inversa por definicion
+    Entradas:
+        X: espectro 1D de largo N
+    Salidas:
+        arreglo complejo x de largo N
+"""
 def idft(X):
-    """DFT inversa por definicion."""
     return _transformada_por_definicion(X, inversa=True)
 
-
+"""Calcula la DFT o la IDFT por definicion; las dos comparten la misma suma.
+    Entradas:
+        valores: arreglo 1D de largo N
+        inversa: True para la IDFT (cambia el signo del exponente y divide por N)
+    Salidas:
+        arreglo complejo de largo N
+"""
 def _transformada_por_definicion(valores, inversa):
     valores = np.asarray(valores, dtype=complex)
     if valores.ndim != 1:
@@ -26,7 +40,10 @@ def _transformada_por_definicion(valores, inversa):
         return np.array([], dtype=complex)
 
     indices = np.arange(n_total, dtype=float)
-    signo = 2j if inversa else -2j
+    if inversa:
+        signo = 2j
+    else:
+        signo = -2j
     fase = (signo * np.pi / n_total) * indices
     salida = np.empty(n_total, dtype=complex)
     # Calculamos las mismas sumas por grupos de filas para acotar la memoria
@@ -39,9 +56,14 @@ def _transformada_por_definicion(valores, inversa):
         salida /= n_total
     return salida
 
-
+""" Genera los coeficientes de la ventana temporal de largo n a mano
+    Entradas:
+        n: largo de la ventana
+        nombre: 'rect', 'hann' o 'hamming' (acepta mayusculas y espacios)
+    Salidas:
+        arreglo float de largo n con los coeficientes de la ventana
+"""
 def _obtener_ventana(n, nombre):
-    """Genera los coeficientes de la ventana temporal de largo n a mano."""
     if not isinstance(nombre, str) or nombre.strip().lower() not in ("rect", "hann", "hamming"):
         raise ValueError("ventana debe ser 'rect', 'hann' o 'hamming'.")
     nombre_limpio = nombre.strip().lower()
@@ -60,9 +82,17 @@ def _obtener_ventana(n, nombre):
         return 0.5 - 0.5 * np.cos(fase)
     return 0.54 - 0.46 * np.cos(fase)
 
-
+""" Espectro unilateral de amplitud de una señal real, calibrado por sum(w)
+    Entradas:
+        x: señal real 1D
+        fs: frecuencia de muestreo en Hz
+        ventana: 'rect', 'hann' o 'hamming'
+        nfft: largo de la DFT; None usa len(x) y un valor mayor rellena con ceros
+    Salidas:
+        freqs: frecuencias de 0 a fs/2 en Hz (nfft // 2 + 1 valores)
+        amp: amplitud de cada frecuencia, en las mismas unidades que x
+"""
 def espectro(x, fs, ventana="rect", nfft=None):
-    """Espectro unilateral de amplitud de una señal real, calibrado por sum(w)."""
     fs = _validar_fs(fs)
     x = np.asarray(x)
     if x.ndim != 1 or np.iscomplexobj(x):
@@ -92,7 +122,14 @@ def espectro(x, fs, ventana="rect", nfft=None):
     freqs = np.arange(n_un_lado, dtype=float) * (fs / m_fft)
     return freqs, _amplitud_unilateral(dft(x_proc)[:n_un_lado], m_fft, suma_ventana)
 
-
+""" Pasa los coeficientes de 0 a Nyquist a la amplitud de cada senoidal
+    Entradas:
+        coeficientes: DFT de 0 a Nyquist
+        largo_fft: largo de la DFT completa
+        ganancia: suma de los coeficientes de la ventana usada
+    Salidas:
+        arreglo float de amplitudes, con los bins entre DC y Nyquist multiplicados por 2
+"""
 def _amplitud_unilateral(coeficientes, largo_fft, ganancia):
     amp = np.abs(coeficientes) / ganancia
     # Duplicamos solo los bins con par para no contar DC ni Nyquist dos veces

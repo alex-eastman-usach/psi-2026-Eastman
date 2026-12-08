@@ -1,4 +1,4 @@
-"""Herramientas de la parte común y el caso de audio del Laboratorio 1."""
+"""Reexportaciones de funciones y clases del laboratorio 1."""
 
 from psi_lab.lab1.caso_audio import (
     Reconocimiento,

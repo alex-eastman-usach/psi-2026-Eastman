@@ -6,26 +6,46 @@ from matplotlib.figure import Figure
 from psi_lab.lab1._resultados import amplitud_db, guardar_csv
 from psi_lab.lab1.filtros import filtrar, fir_pasabajos, respuesta_frecuencia
 
-
+""" Interpola en dB entre muestras consecutivas que cruzan el nivel hacia abajo
+    Entradas:
+        freqs: frecuencias en Hz
+        db: magnitud en dB en esas frecuencias
+        nivel: nivel en dB que se busca
+    Salidas:
+        arreglo con las frecuencias en Hz donde la curva baja del nivel
+"""
 def _cruces_descendentes(freqs, db, nivel):
-    """Interpola en dB entre muestras consecutivas que cruzan el nivel hacia abajo."""
     i = np.flatnonzero((db[:-1] > nivel) & (db[1:] <= nivel))
     fraccion = (nivel - db[i]) / (db[i + 1] - db[i])
     return freqs[i] + fraccion * (freqs[i + 1] - freqs[i])
 
-
+""" Busca donde empieza (-1 dB) y donde termina (-20 dB) la transicion del filtro
+    Entradas:
+        freqs: frecuencias en Hz
+        db: magnitud en dB en esas frecuencias
+        fc: frecuencia de corte en Hz
+    Salidas:
+        tupla (inicio, fin) en Hz, o None si no se encuentran los cruces
+"""
 def _limites_transicion(freqs, db, fc):
     cruces_paso = _cruces_descendentes(freqs, db, -1)
     cruces_rechazo = _cruces_descendentes(freqs, db, -20)
+    # Ultimo cruce de -1 dB antes del corte y primer cruce de -20 dB despues
     inicios = cruces_paso[cruces_paso <= fc]
     finales = cruces_rechazo[cruces_rechazo >= fc]
     if inicios.size and finales.size:
         return inicios[-1], finales[0]
     return None
 
-
+""" Mide la transicion alrededor del corte y el peor rechazo de 200 Hz a Nyquist
+    Entradas:
+        dir_salida: carpeta de salida (Path)
+        fs: frecuencia de muestreo en Hz
+        fc: frecuencia de corte en Hz
+    Salidas:
+        ninguna (guarda fig8_respuestas_fir.png y tabla_filtros_fir.csv)
+"""
 def _caracterizar_pasabajos(dir_salida, fs, fc):
-    """Mide la transición alrededor del corte y el peor rechazo de 200 Hz a Nyquist."""
     inicio_rechazo = 200.0
     ventanas = {"rect": "Rectangular", "hamming": "Hamming", "hann": "Hann"}
     fig = Figure(figsize=(10, 7))
@@ -62,7 +82,14 @@ def _caracterizar_pasabajos(dir_salida, fs, fc):
         filas,
     )
 
-
+""" Filtra un chirp de 0 a fs/2 para ver en el tiempo donde corta el FIR
+    Entradas:
+        dir_salida: carpeta de salida (Path)
+        fs: frecuencia de muestreo en Hz
+        fc: frecuencia de corte en Hz
+    Salidas:
+        ninguna (guarda fig9_chirp_filtrado_fir.png y escribe la transicion en consola)
+"""
 def _graficar_chirp(dir_salida, fs, fc):
     duracion = 2.0
     f_final = fs / 2
@@ -72,6 +99,7 @@ def _graficar_chirp(dir_salida, fs, fc):
     x = np.cos(2 * np.pi * (tasa * t**2 / 2))
     h = fir_pasabajos(fc, fs, 101, "hamming")
     y = filtrar(x, h)
+    # La frecuencia instantanea es tasa * t, asi que el chirp pasa por fc en fc / tasa
     t_corte = fc / tasa
     borde = (h.size - 1) / (2 * fs)
     freqs, H = respuesta_frecuencia(h, fs)
@@ -100,13 +128,17 @@ def _graficar_chirp(dir_salida, fs, fc):
     if limites is not None:
         inicio, fin = limites
         print(
-            f"Transición de -1 a -20 dB: {inicio:.2f}–{fin:.2f} Hz "
-            f"(t = {inicio / tasa:.3f}–{fin / tasa:.3f} s según la respuesta del FIR)"
+            f"Transición de -1 a -20 dB: {inicio:.2f}-{fin:.2f} Hz "
+            f"(t = {inicio / tasa:.3f}-{fin / tasa:.3f} s según la respuesta del FIR)"
         )
 
-
+""" Genera las figuras y la tabla de filtros FIR del Laboratorio 1
+    Entradas:
+        dir_salida: carpeta de salida (Path)
+    Salidas:
+        ninguna (guarda fig8, fig9 y tabla_filtros_fir.csv)
+"""
 def experimento_tarea4_fir(dir_salida):
-    """Genera las figuras y la tabla de filtros FIR del Laboratorio 1."""
     fs = 1000.0
     fc = 100.0
     _caracterizar_pasabajos(dir_salida, fs, fc)

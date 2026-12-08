@@ -23,13 +23,19 @@ from psi_lab.lab1.experimentos_audio import _dibujar_espectrograma
 
 DURACIONES = (2, 5, 10)
 NIVELES_SNR = (10, 0, -5)
+# Reglas que comparamos en la sensibilidad
 RAZONES_MINIMAS = (1.0, 1.5, 2.0, 3.0)
 RAZON_ELEGIDA = 2.0
 CANCIONES_EXTERNAS = 10
 ERROR_INICIO_CORRECTO_S = 0.1
 BANDAS_ENERGIA_HZ = (1000, 2000, 4800, FS_AUDIO / 2)
 
-
+""" Lista los archivos de audio de la carpeta y de sus subcarpetas
+    Entradas:
+        directorio: carpeta con la musica
+    Salidas:
+        lista ordenada de rutas relativas con / (por ejemplo '004/004074.mp3')
+"""
 def _listar_audio(directorio):
     directorio = Path(directorio)
     if not directorio.is_dir():
@@ -40,9 +46,16 @@ def _listar_audio(directorio):
         if ruta.is_file() and ruta.suffix.lower() in FORMATOS_AUDIO
     )
 
-
+""" Selecciona identificadores relativos y archivos para el indice de B6
+    Entradas:
+        directorio: carpeta con la musica
+        cantidad: cantidad de canciones del catalogo, entre 30 y 100
+        rng: generador aleatorio de NumPy (np.random.Generator)
+    Salidas:
+        diccionario {identificador relativo: ruta del archivo}
+"""
 def seleccionar_catalogo(directorio, cantidad, rng):
-    """Selecciona identificadores relativos y archivos para el indice de B6."""
+    # Se pide un catalogo de entre 30 y 100 canciones
     if not 30 <= cantidad <= 100:
         raise ValueError("El catálogo de B6 debe tener entre 30 y 100 canciones.")
     rutas = _listar_audio(directorio)
@@ -52,13 +65,28 @@ def seleccionar_catalogo(directorio, cantidad, rng):
     seleccion = sorted(rng.choice(rutas, size=cantidad, replace=False).tolist())
     return {identificador: Path(directorio) / identificador for identificador in seleccion}
 
-
+""" Devuelve hasta `cantidad` canciones del directorio que no estan en el indice
+    Entradas:
+        directorio: carpeta con la musica
+        catalogo: diccionario de seleccionar_catalogo
+        cantidad: cantidad maxima de canciones externas
+    Salidas:
+        diccionario {identificador relativo: ruta del archivo}
+"""
 def seleccionar_externas(directorio, catalogo, cantidad=CANCIONES_EXTERNAS):
-    """Devuelve hasta `cantidad` canciones del directorio que no estan en el indice."""
     externas = [ruta for ruta in _listar_audio(directorio) if ruta not in catalogo]
-    return {identificador: Path(directorio) / identificador for identificador in externas[:cantidad]}
+    return {
+        identificador: Path(directorio) / identificador for identificador in externas[:cantidad]
+    }
 
-
+""" Lee una cancion, la pasa a mono y revisa que sirva para B6
+    Entradas:
+        identificador: nombre de la cancion para los mensajes
+        ruta: archivo de audio
+    Salidas:
+        audio: arreglo mono float
+        fs: frecuencia de muestreo en Hz
+"""
 def _leer_cancion(identificador, ruta):
     audio, fs = leer_audio(ruta)
     audio = convertir_mono(audio)
@@ -68,7 +96,16 @@ def _leer_cancion(identificador, ruta):
         raise ValueError(f"{identificador} no contiene audio con energia.")
     return audio, fs
 
-
+""" Elige al azar un fragmento que no sea silencio
+    Entradas:
+        audio: cancion mono
+        fs: frecuencia de muestreo en Hz
+        duracion: duracion del fragmento en s (entera)
+        rng: generador aleatorio de NumPy
+    Salidas:
+        fragmento: muestras elegidas
+        inicio: instante del fragmento en s
+"""
 def _fragmento_aleatorio(audio, fs, duracion, rng):
     largo = duracion * fs
     # Reintentamos en los silencios porque el SNR necesita energia en el fragmento
@@ -79,7 +116,17 @@ def _fragmento_aleatorio(audio, fs, duracion, rng):
             return fragmento, inicio / fs
     raise ValueError("No se encontro un fragmento con energia para medir el SNR.")
 
-
+""" Hace las consultas de B6 y anota el resultado de cada regla de decision
+    Entradas:
+        canciones: diccionario {identificador: ruta}
+        indice: diccionario de indexar_canciones
+        consultas_por_cancion: consultas por cancion y por duracion
+        rng: generador aleatorio de NumPy
+        en_catalogo: True si las canciones estan indexadas, False si son externas
+    Salidas:
+        lista de diccionarios, uno por consulta, SNR y razon_minima (columnas de
+            consultas_audio_b6.csv)
+"""
 def _evaluar_consultas(canciones, indice, consultas_por_cancion, rng, en_catalogo=True):
     detalles = []
     for cancion, ruta in canciones.items():
@@ -94,8 +141,13 @@ def _evaluar_consultas(canciones, indice, consultas_por_cancion, rng, en_catalog
                 histograma = votar_desfases(extraer_huella(consulta, fs), indice)
                 for razon in RAZONES_MINIMAS:
                     prediccion = decidir(histograma, razon)
-                    estimada = prediccion.cancion if prediccion else None
-                    inicio_estimado = prediccion.inicio_s if prediccion else None
+                    if prediccion:
+                        estimada = prediccion.cancion
+                        inicio_estimado = prediccion.inicio_s
+                    else:
+                        estimada = None
+                        inicio_estimado = None
+                    # Para una cancion externa el acierto es abstenerse
                     acierto = estimada == cancion if en_catalogo else estimada is None
                     medir_error = en_catalogo and acierto
                     detalles.append({
@@ -110,13 +162,21 @@ def _evaluar_consultas(canciones, indice, consultas_por_cancion, rng, en_catalog
                         "inicio_estimado_s": inicio_estimado,
                         "votos": prediccion.votos if prediccion else None,
                         "acierto": int(acierto),
-                        "error_abs_inicio_s": abs(inicio_estimado - inicio) if medir_error else None,
+                        "error_abs_inicio_s": (
+                            abs(inicio_estimado - inicio) if medir_error else None
+                        ),
                     })
     return detalles
 
-
+""" Resume exactitud sobre todas las consultas y error temporal sobre los aciertos
+    Entradas:
+        detalles: lista de _evaluar_consultas
+        razon_minima: regla de decision que se resume
+    Salidas:
+        nombres: tupla con los nombres de las columnas
+        filas: una tupla por duracion y SNR (tabla_audio_b6.csv)
+"""
 def resumir_evaluacion(detalles, razon_minima=RAZON_ELEGIDA):
-    """Resume exactitud sobre todas las consultas y error temporal sobre los aciertos."""
     nombres = (
         "duracion_s", "snr_db", "consultas", "aciertos", "canciones_incorrectas",
         "abstenciones", "exactitud", "inicio_correcto", "error_abs_medio_inicio_s",
@@ -146,9 +206,14 @@ def resumir_evaluacion(detalles, razon_minima=RAZON_ELEGIDA):
         ))
     return nombres, filas
 
-
+""" Compara exactitud y falsos positivos de cada regla de decision por duracion
+    Entradas:
+        detalles: lista de _evaluar_consultas
+    Salidas:
+        nombres: tupla con los nombres de las columnas
+        filas: una tupla por razon_minima y duracion (tabla_audio_b6_sensibilidad.csv)
+"""
 def resumir_sensibilidad(detalles):
-    """Compara exactitud y falsos positivos de cada regla de decision por duracion."""
     nombres = (
         "razon_minima", "duracion_s", "exactitud",
         "abstenciones", "consultas_externas", "falsos_positivos", "tasa_falsos_positivos",
@@ -171,7 +236,14 @@ def resumir_sensibilidad(detalles):
         ))
     return nombres, filas
 
-
+""" Dibuja la exactitud y el inicio correcto de B6 en fig15_audio_b6.png
+    Entradas:
+        dir_salida: carpeta de salida (Path)
+        nombres: columnas de resumir_evaluacion
+        filas: filas de resumir_evaluacion
+    Salidas:
+        ninguna (guarda la figura)
+"""
 def _graficar_b6(dir_salida, nombres, filas):
     columnas = {nombre: i for i, nombre in enumerate(nombres)}
     fig = Figure(figsize=(9, 4), layout="constrained")
@@ -192,9 +264,14 @@ def _graficar_b6(dir_salida, nombres, filas):
         ax.legend(title="Fragmento")
     fig.savefig(dir_salida / "fig15_audio_b6.png", dpi=120)
 
-
+""" Mide donde esta la energia de la musica para justificar fs = 11025 Hz
+    Entradas:
+        canciones: diccionario {identificador: ruta}
+        dir_salida: carpeta de salida (Path)
+    Salidas:
+        ninguna (guarda tabla_audio_energia_musica.csv y fig16_audio_espectro_musica.png)
+"""
 def analizar_espectro_musica(canciones, dir_salida):
-    """Mide donde esta la energia de la musica para justificar fs = 11025 Hz."""
     # Usamos una grilla comun para promediar canciones con distinta tasa
     f_comun = np.linspace(0, 22050, 2049)
     densidades = []
@@ -234,9 +311,16 @@ def analizar_espectro_musica(canciones, dir_salida):
     ax.legend()
     fig.savefig(dir_salida / "fig16_audio_espectro_musica.png", dpi=120)
 
-
+""" Dibuja la constelacion de los primeros segundos de una cancion real
+    Entradas:
+        cancion: identificador de la cancion
+        ruta: archivo de audio
+        dir_salida: carpeta de salida (Path)
+        segundos: segundos iniciales que se dibujan
+    Salidas:
+        ninguna (guarda fig17_audio_constelacion_real.png)
+"""
 def graficar_constelacion_real(cancion, ruta, dir_salida, segundos=10):
-    """Dibuja la constelacion de los primeros segundos de una cancion real."""
     audio, fs = _leer_cancion(cancion, ruta)
     t, f, Z = stft(preprocesar_audio(audio[: segundos * fs], fs), FS_AUDIO)
     picos = detectar_picos(Z)
@@ -245,16 +329,29 @@ def graficar_constelacion_real(cancion, ruta, dir_salida, segundos=10):
     malla = _dibujar_espectrograma(ax, t, f, Z)
     tramas, bins = zip(*picos)
     ax.scatter(t[list(tramas)], f[list(bins)], s=8, c="cyan", label=f"{len(picos)} picos")
-    ax.set(title=f"Constelación de {cancion}", xlabel="Centro de trama [s]", ylabel="Frecuencia [Hz]")
+    ax.set(
+        title=f"Constelación de {cancion}", 
+        xlabel="Centro de trama [s]", 
+        ylabel="Frecuencia [Hz]",
+    )
     ax.legend(loc="upper right")
     fig.colorbar(malla, ax=ax, label="Magnitud [dB ref. máximo]")
     fig.savefig(dir_salida / "fig17_audio_constelacion_real.png", dpi=120)
 
-
+"""Indexa musica y escribe los CSV y figuras de la evaluacion B6.
+    Entradas:
+        directorio: carpeta con la musica
+        salida: carpeta de salida
+        cantidad: cantidad de canciones del catalogo
+        consultas_por_cancion: consultas por cancion y por duracion
+        semilla: semilla de la seleccion, los fragmentos y el ruido
+    Salidas:
+        ninguna (guarda los CSV de B6 y las figuras 15 a 17)
+"""
 def evaluar_catalogo_audio(directorio, salida, *, cantidad=30, consultas_por_cancion=3, semilla=2026):
-    """Indexa musica y escribe los CSV y figuras de la evaluacion B6."""
     if consultas_por_cancion < 1 or semilla < 0:
         raise ValueError("Se necesita al menos una consulta por canción y una semilla no negativa.")
+    # Un solo generador con semilla fija la seleccion, los fragmentos y el ruido
     rng = np.random.default_rng(semilla)
     catalogo = seleccionar_catalogo(directorio, cantidad, rng)
     externas = seleccionar_externas(directorio, catalogo)

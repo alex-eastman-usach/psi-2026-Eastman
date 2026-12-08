@@ -14,6 +14,7 @@ FS = 1000.0
 
 
 @pytest.mark.parametrize("ventana", ["rect", "hann", "hamming"])
+# Incluimos un largo par porque el pasabajos si lo admite
 @pytest.mark.parametrize("n_coef", [21, 52, 101])
 def test_pasabajos_simetrico_y_normalizado(ventana, n_coef):
     h = fir_pasabajos(100, FS, n_coef, ventana)
@@ -149,6 +150,7 @@ def test_respuesta_y_filtrar_rechazan_entradas_invalidas(funcion, args):
 
 
 def test_pasabanda_admite_largo_par_con_cero_en_nyquist():
+    # Un FIR simetrico de largo par siempre vale cero en Nyquist
     h = fir_pasabanda(100, 220, FS, 52)
     _, H = respuesta_frecuencia(h, FS, n=2)
 
