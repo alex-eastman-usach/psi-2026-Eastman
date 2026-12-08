@@ -11,7 +11,8 @@ requires-python = ">=3.11"
 authors = [
     { name = "Alexander Eastman", email = "alexander.eastman@usach.cl" },
     { name = "Juan Campos", email = "juan.campos.a@usach.cl" },
-    { name = "Francisco Briones", email = "francisco.briones.g@usach.cl" },
+    { name = "Francisco Briones", email = "francisco.briones.q@usach.cl" },
+    { name = "Nicolás Orellana", email = "nicolas.orellana.b@usach.cl" },
 ]
 dependencies = [
     "numpy>=1.26",

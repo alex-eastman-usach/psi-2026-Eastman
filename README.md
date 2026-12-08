@@ -8,31 +8,32 @@ Repositorio de laboratorios del curso **Procesamiento de Señales e Imágenes (1
 
 - Alexander Eastman (`alexander.eastman@usach.cl`)
 - Juan Campos (`juan.campos.a@usach.cl`)
-- Francisco Briones (`francisco.briones.g@usach.cl`)
+- Francisco Briones (`francisco.briones.q@usach.cl`)
+- Nicolás Orellana (`nicolas.orellana.b@usach.cl`)
 
 ---
 
 ## 1. Instalación y uso local (sin Docker)
 
-Requisitos: Python $\ge 3.11$ y `git`.
+Requisitos: Python $\ge 3.11$, `git` y FFmpeg (para leer los MP3 de la evaluación B6).
+En Ubuntu 24.04:
 
-```powershell
-# Crear y activar entorno virtual (Windows PowerShell)
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-
-# En Linux / macOS:
-# python3 -m venv .venv && source .venv/bin/activate
-
-# Instalar el paquete con las herramientas de prueba y estilo
+```bash
+sudo apt install python3-venv python3-pip ffmpeg git
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install ".[dev]"
 ```
+
+En Windows (PowerShell): instala FFmpeg con `winget install Gyan.FFmpeg`, crea el entorno con
+`python -m venv .venv` y actívalo con `.\.venv\Scripts\Activate.ps1`. El resto de los comandos
+de este README es igual en ambos sistemas.
 
 Para instalar solo las dependencias de ejecución, usa `python -m pip install .`.
 
 ### Ejecutar pruebas y revisión de estilo
 
-```powershell
+```bash
 pytest -v
 ruff check .
 ```
@@ -40,22 +41,21 @@ ruff check .
 ### Comandos de consola disponibles
 
 - **Experimentos del laboratorio (`psi-lab1`)**. Ejecuta la parte común y el caso de audio con señales sintéticas. Guarda las figuras y tablas en `out/lab1/`.
-  ```powershell
+  ```bash
   psi-lab1 -o out/lab1
   ```
+- **Con música real (evaluación B6)**. Descarga 40 canciones de `fma_small` en `data/musica/` con `psi_lab.lab1.datos.descargar_fma(destino, cantidad=40, semilla=2026)` (solo la primera vez, ~38 MB) y agrega la evaluación B6.
+  ```bash
+  psi-lab1 -o out/lab1 --catalogo-audio data/musica --descargar-musica
+  ```
 
-La parte común genera las figuras 1 a 9 y cuatro tablas en la carpeta de salida.
+La parte común genera las figuras 1 a 9 y cuatro tablas en la carpeta de salida. Para
+reproducir la comparación de tiempos de la Tarea 2.2 contra `np.fft.fft` (lo que usa Docker),
+corre desde la raíz del repositorio:
 
-- `tabla_aliasing.csv` registra frecuencias teóricas y medidas en Hz.
-- `tabla_tiempos_dft.csv` registra tamaño de la señal y medianas en segundos.
-- `tabla_tiempos_convolucion.csv` registra largos de señal y filtro y medianas en segundos.
-- `tabla_filtros_fir.csv` registra ancho de transición y atenuación de rechazo.
-
-Para comparar los tiempos se usan entradas con semilla fija, un lote de calentamiento y la
-mediana por llamada de cinco lotes. Solo el módulo de medición llama a `np.fft.fft`
-para cronometrar la referencia pedida en la tarea 2.2. El enunciado también reserva
-`np.fft` para pruebas en su regla general. La ubicación del benchmark en los experimentos
-del CLI es una decisión de implementación pendiente de confirmación docente.
+```bash
+python tests/lab1/benchmark_referencia.py -o out/lab1
+```
 
 ---
 
@@ -63,15 +63,18 @@ del CLI es una decisión de implementación pendiente de confirmación docente.
 
 El proyecto cuenta con un `Dockerfile` multi-etapa (`base`, `dev`, `runtime`) y un archivo `compose.yaml` (basados en la infraestructura reproducible de la Actividad 1) que permiten correr pruebas y regenerar todos los resultados en un contenedor aislado:
 
-```powershell
+```bash
 # Construir las imagenes de los servicios
 docker compose build
 
 # Correr la suite completa de pruebas unitarias
 docker compose run --rm tests
 
-# Regenerar las figuras y tablas de los experimentos en ./out/lab1/
+# Descargar la música (solo la primera vez) y regenerar todas las figuras y tablas en ./out/lab1/
 docker compose run --rm lab1
+
+# Solo señales sintéticas, sin descargar música (lo que ejecuta el CI)
+docker compose run --rm lab1 --salida /out/lab1
 ```
 
 ---
@@ -177,14 +180,9 @@ pasabajos no se puede normalizar. `respuesta_frecuencia` también exige `fs` pos
 y `n` entero positivo.
 
 El comando genera `fig8_respuestas_fir.png`, `tabla_filtros_fir.csv` y
-`fig9_chirp_filtrado_fir.png`. La tabla mide el ancho entre el cruce descendente de −1 dB
-más próximo al corte por debajo y el de −20 dB más próximo por encima, con interpolación
-lineal en dB. Si falta un cruce, el ancho queda vacío. La atenuación de rechazo en dB es el
-negativo del máximo de la respuesta en la banda fija de 200 a 500 Hz.
+`fig9_chirp_filtrado_fir.png`.
 
-Consulta el [mínimo de la Actividad 1](informe/Checklist_ACT1.md) para los requisitos de entrega del repositorio.
-
-## 4. Caso aplicado B · Mini-Shazam con audio sintético
+## 4. Caso aplicado B · Mini-Shazam
 
 El mismo comando genera las figuras 10 a 14 y las tablas `tabla_audio_aliasing.csv`,
 `tabla_audio_fir.csv`, `tabla_audio_stft.csv` y `tabla_audio_reconocimiento.csv`. Los
@@ -207,47 +205,9 @@ de dividir. Por ejemplo, el PCM de 16 bits con signo se divide por 32768.
 | `extraer_huella(x, fs)` | Ejecuta preprocesamiento, STFT y extracción de huella. Devuelve una lista vacía si el audio procesado tiene menos de una trama completa. |
 | `construir_indice(catalogo)` | Recibe `{id: (audio, fs)}`, con identificadores de texto. Devuelve `{hash: {(id, trama_ancla)}}`. |
 | `votar_desfases(huella, indice)` | Devuelve `{(id, desfase_tramas): votos}`. Cada trama ancla de consulta aporta como máximo un voto por pareja de canción y desfase. |
-| `reconocer(x, fs, indice)` | Devuelve un `Reconocimiento(cancion, inicio_s, desfase_tramas, votos)` o `None` si faltan coincidencias o hay empate entre canciones. |
+| `reconocer(x, fs, indice, razon_minima=2.0)` | Devuelve un `Reconocimiento(cancion, inicio_s, desfase_tramas, votos)` o `None` (abstención) si la evidencia no basta. Ver la regla de decisión abajo. |
+| `decidir(histograma, razon_minima=2.0)` | Aplica la regla de decisión sobre `{(id, desfase_tramas): votos}`, el resultado de `votar_desfases`. `razon_minima` es un real ≥ 1. |
 
-Al reducir a 11025 Hz se aplica el FIR Hamming propio de corte 4800 Hz y largo impar
-`ceil(4 * fs_origen / (5512.5 - 4800)) | 1`. El margen hasta Nyquist permite la
-transición. Se compensa el retardo y se extiende con ceros en los bordes. Con una
-reducción entera se toma una muestra cada factor. Para 48000 Hz se usa la relación
-147/640 mediante `scipy.signal.resample_poly` después del FIR propio. Esa operación
-auxiliar añade su filtro Kaiser por defecto para el cambio de tasa. Con tasa
-idéntica se devuelve la señal mono tal como está.
-
-La STFT utiliza `np.fft.rfft` por trama y devuelve los coeficientes complejos con la
-escala de esa transformada. La magnitud es `abs(Z)` y la vista en dB aplica
-`20*log10(magnitud/referencia)`. La referencia de las figuras es el máximo de
-cada panel. El centro de la trama `m` se ubica en `(m*salto + n_fft/2)/fs`.
-Una señal corta no vacía se rellena a la derecha hasta completar una trama. Si ya
-hay una trama completa, se descarta la cola incompleta. Con audio vacío, el eje
-temporal y las columnas están vacíos. Las dimensiones, las tasas y las ventanas
-inválidas se rechazan.
-
-La constelación usa máximos locales con SciPy. En una meseta de máximos conectados
-elige la trama menor y luego el bin menor. Admite hasta seis picos por trama, con
-preferencia por amplitud y luego por bin. Un hash vincula un ancla con hasta ocho
-picos posteriores, elegidos por trama y luego por bin dentro de la zona objetivo.
-Las frecuencias y distancias se codifican con enteros. Para comparar las tramas del
-catálogo y la consulta se usan los mismos parámetros de preprocesamiento y STFT.
-Se consideran desfases no negativos y se exigen tres tramas ancla distintas.
-Si una canción gana en varios desfases empatados se conserva el menor. La
-puntuación es un conteo de evidencia alineada.
-
-Ejemplo de consulta con el catálogo generado por `datos.py`
-
-```python
-from psi_lab.lab1 import construir_indice, reconocer
-from psi_lab.lab1.datos import extraer_fragmento, generar_catalogo_sintetico
-
-catalogo = generar_catalogo_sintetico(semilla=2026)
-indice = construir_indice(catalogo)
-audio, fs = catalogo["sintetica_2"]
-fragmento, inicio_real = extraer_fragmento(audio, fs, inicio_s=2.646, duracion_s=3.5)
-prediccion = reconocer(fragmento, fs, indice)
-```
-
-Los resultados corresponden a desarrollo y pruebas con audio sintético. La
-evaluación B6 con música real y la selección final de parámetros están pendientes.
+Se consideran desfases no negativos. `reconocer` devuelve `None` si la canción ganadora tiene
+menos de tres votos, no supera a la mejor canción alternativa o no alcanza `razon_minima`
+veces sus votos. Si una canción gana en varios desfases empatados se conserva el menor.

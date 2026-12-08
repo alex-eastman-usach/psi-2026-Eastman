@@ -15,5 +15,9 @@ COPY tests/ tests/
 CMD ["pytest", "-v"]
 
 FROM base AS runtime
-ENTRYPOINT ["psi-lab1"]
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+COPY tests/lab1/benchmark_referencia.py /app/tests/lab1/
+ENTRYPOINT ["python", "/app/tests/lab1/benchmark_referencia.py"]
 CMD ["--salida", "/out/lab1"]

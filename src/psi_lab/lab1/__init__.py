@@ -1,9 +1,10 @@
-"""Herramientas de la parte común y el caso de audio del Laboratorio 1."""
+"""Reexportaciones de funciones y clases del laboratorio 1."""
 
 from psi_lab.lab1.caso_audio import (
     Reconocimiento,
     construir_indice,
     convertir_mono,
+    decidir,
     detectar_picos,
     extraer_huella,
     generar_huellas,
@@ -25,13 +26,19 @@ from psi_lab.lab1.filtros import (
 )
 from psi_lab.lab1.muestreo import frecuencia_alias, muestrear
 
+# Esta lista define qué nombres forman parte de la interfaz pública del laboratorio.
 __all__ = [
     "Reconocimiento",
+    # Los nombres de la lista se pueden importar directamente desde psi_lab.lab1.
     "construir_indice",
     "convertir_mono",
+    # Los nombres de la lista se pueden importar directamente desde psi_lab.lab1.
     "convolucion_directa",
     "convolucion_fft",
+    # Los nombres de la lista se pueden importar directamente desde psi_lab.lab1.
+    "decidir",
     "detectar_picos",
+    # Los nombres de la lista se pueden importar directamente desde psi_lab.lab1.
     "dft",
     "espectro",
     "extraer_huella",
@@ -42,12 +49,14 @@ __all__ = [
     "fir_rechazabanda",
     "frecuencia_alias",
     "generar_huellas",
+    # Los nombres de la lista se pueden importar directamente desde psi_lab.lab1.
     "idft",
     "muestrear",
     "preprocesar_audio",
     "reconocer",
     "remuestrear_audio",
     "respuesta_frecuencia",
+    # Los nombres de la lista se pueden importar directamente desde psi_lab.lab1.
     "stft",
     "votar_desfases",
 ]
