@@ -16,6 +16,7 @@ def guardar_csv(ruta, columnas, filas):
     # Fijamos la codificacion y los saltos aca para que todas las tablas salgan iguales
     with ruta.open("w", newline="", encoding="utf-8") as archivo:
         writer = csv.writer(archivo)
+        # La primera fila identifica las columnas y las demás mantienen el orden del informe.
         writer.writerow(columnas)
         writer.writerows(filas)
 

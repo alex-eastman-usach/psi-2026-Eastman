@@ -14,13 +14,18 @@ from psi_lab.lab1.dft import dft
         mediana del tiempo por llamada, en s
 """
 def mediana_tiempo(funcion, *args, llamadas=1):
+    # Un lote calienta la función y los cinco siguientes se usan para la estadística.
     tiempos = []
     for lote in range(6):
+        # Medimos lotes completos para repartir el costo de medir entre todas las llamadas.
         inicio = perf_counter()
         for _ in range(llamadas):
+            # Estos valores se usan juntos en el flujo de la comparación de tiempos por llamada.
             funcion(*args)
+        # El lote cero puede incluir costos de arranque y se excluye de la comparación.
         if lote:
             tiempos.append((perf_counter() - inicio) / llamadas)
+    # La mediana limita el efecto de una ejecución que el sistema operativo haya demorado.
     return median(tiempos)
 
 """ Compara los tiempos de la DFT propia y una FFT sobre la misma entrada
